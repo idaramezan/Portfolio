@@ -8,7 +8,70 @@ export function isAceoProduct(product: { category?: string | null }) {
   return product.category === "aceo";
 }
 export type PrintFraming = "framed" | "unframed";
-export type TshirtColor = "black" | "white";
+export type TshirtColor = string;
+export interface TshirtColorOption {
+  id: string;
+  name: string;
+  hex: string;
+  available: boolean;
+  isDefault?: boolean;
+  imageUrl?: string;
+}
+
+export interface TshirtProductOptions {
+  /** Legacy configured-color list. Kept so existing saved products migrate safely. */
+  availableColors?: TshirtColor[];
+  colors?: TshirtColorOption[];
+}
+
+const TSHIRT_COLOR_DEFAULTS: Record<string, { name: string; hex: string }> = {
+  black: { name: "Black", hex: "#171717" },
+  white: { name: "White", hex: "#ffffff" },
+  cream: { name: "Cream", hex: "#f2ead8" },
+  grey: { name: "Grey", hex: "#8b8b87" },
+  red: { name: "Red", hex: "#a93632" },
+};
+
+export function normalizeTshirtColors(options?: TshirtProductOptions) {
+  if (options?.colors?.length) {
+    return options.colors
+      .filter((color) => color?.id && color?.name)
+      .map((color) => ({
+        ...color,
+        id: color.id.trim().toLowerCase(),
+        hex: color.hex || TSHIRT_COLOR_DEFAULTS[color.id]?.hex || "#d6d1c8",
+        available: color.available !== false,
+      }));
+  }
+  return (options?.availableColors || []).map((id) => ({
+    id,
+    name: TSHIRT_COLOR_DEFAULTS[id]?.name || id[0].toUpperCase() + id.slice(1),
+    hex: TSHIRT_COLOR_DEFAULTS[id]?.hex || "#d6d1c8",
+    available: true,
+  }));
+}
+
+export function getDefaultTshirtColor(options?: TshirtProductOptions) {
+  const colors = normalizeTshirtColors(options);
+  return (
+    colors.find((color) => color.isDefault && color.available) ||
+    colors.find((color) => color.available) ||
+    null
+  );
+}
+
+export function getProductCapabilities(category?: TurkeyProductCategory) {
+  const productType = category || "print";
+  return {
+    productType,
+    isArtPrint: productType === "print",
+    isTshirt: productType === "tshirt",
+    supportsFraming: productType === "print",
+    supportsPrintDimensions: productType === "print",
+    usesArtworkPreview: productType === "print",
+    supportsColorSelection: productType === "tshirt" || productType === "mug",
+  };
+}
 
 export const TURKIYE_FLAT_SHIPPING_MINOR = 5_000;
 export const TURKIYE_FREE_SHIPPING_THRESHOLD_MINOR = 150_000;

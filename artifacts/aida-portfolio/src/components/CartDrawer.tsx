@@ -187,8 +187,7 @@ export default function CartDrawer({
     if (saved && cart.length) void validateCoupon(saved, true);
   }, [region, destination?.countryCode, JSON.stringify(checkoutItems(cart))]);
   const canonicalUnitPrice = (item: (typeof cart)[number]) =>
-    getBasketItemPricing(item, settings)?.unitPriceCents ??
-    item.priceUsdCents;
+    getBasketItemPricing(item, settings)?.unitPriceCents ?? item.priceUsdCents;
   const canonicalPricing = (item: (typeof cart)[number]) =>
     getBasketItemPricing(item, settings);
   const itemDisplayCurrency = (item: (typeof cart)[number]) =>
@@ -364,6 +363,12 @@ export default function CartDrawer({
                       {` · ${x.printConfiguration.framing === "framed" ? "Framed" : "Unframed"}`}
                     </p>
                   )}
+                  {x.selectedColorName && (
+                    <p className="mt-1 text-xs text-ink/55">
+                      {locale === "tr" ? "Renk" : "Color"}:{" "}
+                      {x.selectedColorName}
+                    </p>
+                  )}
                   {x.metadata?.paletteTypeName && (
                     <p className="mt-1 text-xs text-ink/55">
                       {x.metadata.paletteTypeName}
@@ -382,8 +387,7 @@ export default function CartDrawer({
                   )}
                   {(() => {
                     const itemPricing = canonicalPricing(x);
-                    const itemSavings =
-                      itemPricing?.discountAmountCents || 0;
+                    const itemSavings = itemPricing?.discountAmountCents || 0;
                     return itemSavings > 0 ? (
                       <div className="mt-3 text-sm">
                         <p className="flex flex-wrap items-baseline gap-2">

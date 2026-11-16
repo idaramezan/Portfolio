@@ -21,8 +21,11 @@ import {
   calculateTurkiyeOrderShipping,
   formatPrintSize,
   getFinishPriceDifference,
+  getDefaultTshirtColor,
+  getProductCapabilities,
   getPrintConfigurationKey,
   isAceoProduct,
+  normalizeTshirtColors,
   TURKIYE_FLAT_SHIPPING_MINOR,
   type PrintFraming,
 } from "@/lib/turkiye-products";
@@ -114,6 +117,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const c = detailCopy[locale];
   const [sizeId, setSizeId] = useState("");
   const [framing, setFraming] = useState<PrintFraming>("unframed");
+  const [colorId, setColorId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [purchaseError, setPurchaseError] = useState("");
@@ -145,6 +149,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     setFraming(
       product.printOptions?.framing.unframedAvailable ? "unframed" : "framed",
     );
+    setColorId(getDefaultTshirtColor(product.tshirtOptions)?.id || "");
     setQuantity(1);
     setAdded(false);
     setPurchaseError("");
@@ -160,7 +165,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
 
   usePageMeta(
     product
-      ? `${product.name} | Art Print | Aeda Art`
+      ? `${product.name} | ${product.category === "tshirt" ? "T-shirt" : "Art Print"} | Aeda Art`
       : "Print unavailable | Aeda Art",
     product?.fullDescription ||
       product?.description ||
@@ -216,6 +221,10 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     internationalHref && (linked ? linked.available : true),
   );
   const sold = isSoldOut(product);
+  const capabilities = getProductCapabilities(product.category);
+  const tshirtColors = normalizeTshirtColors(product.tshirtOptions);
+  const selectedColor =
+    tshirtColors.find((color) => color.id === colorId) || null;
   const size =
     availableSizes.find((option) => option.id === sizeId) ||
     availableSizes.find((option) => option.isBaseSize) ||
@@ -228,7 +237,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const originalPrintUnit = product.priceUsdCents + sizeAdditional;
   const discountedPrintUnit = baseSale.finalPriceMinor + sizeAdditional;
   const pricing =
-    size && product.printOptions
+    capabilities.isArtPrint && size && product.printOptions
       ? calculatePrintPrice({
           basePriceCents: baseSale.finalPriceMinor,
           sizePriceDifferenceCents: sizeAdditional,
@@ -238,7 +247,10 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
           ),
           quantity,
         })
-      : { unitPriceCents: 0, lineTotalCents: 0 };
+      : {
+          unitPriceCents: baseSale.finalPriceMinor,
+          lineTotalCents: baseSale.finalPriceMinor * quantity,
+        };
   const shipping = calculateTurkiyeOrderShipping(pricing.lineTotalCents);
   const shippingSavings =
     pricing.lineTotalCents > 0 && shipping === 0
@@ -256,30 +268,58 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
           product.inventory ?? product.maxPerUser,
         ),
       );
+  const hasPurchasableConfiguration = capabilities.isArtPrint
+    ? Boolean(size && product.printOptions)
+    : capabilities.isTshirt
+      ? Boolean(selectedColor?.available)
+      : true;
   const canAdd =
     !sold &&
     !editionClosed &&
     (!limitedEdition || editionRemaining > 0) &&
     product.available &&
-    Boolean(size) &&
+    hasPurchasableConfiguration &&
+    pricing.unitPriceCents > 0 &&
     quantity <= maximum;
-  const addConfiguredPrint = () => {
-    if (!canAdd || !size || !product.printOptions) {
+  const addConfiguredProduct = () => {
+    if (!canAdd) {
       setPurchaseError(
-        locale === "tr"
-          ? "Bu baskı bu seçeneklerle sipariş edilemiyor."
-          : "This print cannot be ordered with these options.",
+        capabilities.isTshirt && tshirtColors.length && !selectedColor
+          ? locale === "tr"
+            ? "Bu T-shirt şu anda mevcut değil."
+            : "This T-shirt is currently unavailable."
+          : locale === "tr"
+            ? "Bu ürün bu seçeneklerle sipariş edilemiyor."
+            : "This product cannot be ordered with these options.",
       );
       return;
     }
+    const printConfiguration =
+      capabilities.isArtPrint && size && product.printOptions
+        ? {
+            sizeId: size.id,
+            sizeLabel: formattedSize!.primary,
+            sizeSecondaryLabel: formattedSize!.secondary,
+            framing,
+            basePriceUsdCents: product.priceUsdCents,
+            sizeDifferenceUsdCents: sizeAdditional,
+            frameDifferenceUsdCents: framing === "framed" ? frameAdditional : 0,
+            finalUnitPriceUsdCents: pricing.unitPriceCents,
+            lineTotalUsdCents: pricing.lineTotalCents,
+          }
+        : undefined;
     const result = addItemToCart(
       {
         id: `product-${product.id}`,
         productId: product.id,
-        kind: "print",
+        kind: capabilities.isArtPrint ? "print" : "product",
         title: product.name,
-        subtitle: `${formattedSize?.primary} · ${framing === "framed" ? "Framed" : "Unframed"}`,
-        imageUrl: product.imageUrl,
+        subtitle: capabilities.isArtPrint
+          ? `${formattedSize?.primary} · ${framing === "framed" ? "Framed" : "Unframed"}`
+          : capabilities.isTshirt && selectedColor
+            ? `T-shirt · ${selectedColor.name}`
+            : product.printType || "Item",
+        imageUrl: selectedColor?.imageUrl || product.imageUrl,
         priceUsdCents: product.priceUsdCents,
         market: "turkiye",
         canonicalCurrency: "TRY",
@@ -294,22 +334,18 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
               editionSize: limitedEdition.editionSize,
             }
           : undefined,
-        configurationKey: getPrintConfigurationKey(size.id, framing),
-        selectedSizeId: size.id,
-        selectedFinishId: framing,
+        configurationKey: capabilities.isArtPrint
+          ? getPrintConfigurationKey(size!.id, framing)
+          : selectedColor?.id || "standard",
+        selectedSizeId: capabilities.isArtPrint ? size?.id : undefined,
+        selectedFinishId: capabilities.isArtPrint ? framing : undefined,
+        selectedColor: capabilities.isTshirt ? selectedColor!.id : undefined,
+        selectedColorName: capabilities.isTshirt
+          ? selectedColor!.name
+          : undefined,
         calculatedUnitPriceUsdCents: pricing.unitPriceCents,
         calculatedLineTotalUsdCents: pricing.lineTotalCents,
-        printConfiguration: {
-          sizeId: size.id,
-          sizeLabel: formattedSize!.primary,
-          sizeSecondaryLabel: formattedSize!.secondary,
-          framing,
-          basePriceUsdCents: product.priceUsdCents,
-          sizeDifferenceUsdCents: sizeAdditional,
-          frameDifferenceUsdCents: framing === "framed" ? frameAdditional : 0,
-          finalUnitPriceUsdCents: pricing.unitPriceCents,
-          lineTotalUsdCents: pricing.lineTotalCents,
-        },
+        printConfiguration,
       },
       maximum,
       "TR",
@@ -318,15 +354,22 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       setPurchaseError(
         result.reason ||
           (locale === "tr"
-            ? "Baskı sepete eklenemedi."
-            : "The print could not be added."),
+            ? "Ürün sepete eklenemedi."
+            : "The product could not be added."),
       );
       return;
     }
     setPurchaseError("");
     setAdded(true);
     trackAnalytics("local_purchase_selected", {
-      metadata: { productId: product.id, framing, sizeId: size.id, quantity },
+      metadata: {
+        productId: product.id,
+        productType: capabilities.productType,
+        framing: capabilities.isArtPrint ? framing : undefined,
+        sizeId: capabilities.isArtPrint ? size?.id : undefined,
+        colorId: selectedColor?.id,
+        quantity,
+      },
     });
     toast({
       title: locale === "tr" ? "Sepete eklendi" : "Added to basket",
@@ -347,7 +390,11 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     (international.loading || !selectedInternationalMedia),
   );
   const fourthwallImages = selectedInternationalMedia?.images || [];
-  const fallbackImages = [product.imageUrl, ...regionalGallery]
+  const fallbackImages = [
+    selectedColor?.imageUrl,
+    product.imageUrl,
+    ...regionalGallery,
+  ]
     .filter((src, index, all) => Boolean(src) && all.indexOf(src) === index)
     .map((src) => ({
       src,
@@ -381,7 +428,11 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
             ) : (
               <ProductImageLightbox
                 images={productImages}
-                framedPreview={framing === "framed" && isTürkiye}
+                framedPreview={
+                  capabilities.usesArtworkPreview &&
+                  framing === "framed" &&
+                  isTürkiye
+                }
               />
             )}
           </div>
@@ -389,7 +440,11 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
             <p className="eyebrow">
               {day && product.isHundredWindowsProduct
                 ? `${c.day} ${String(day).padStart(2, "0")} / 100`
-                : c.eyebrow}
+                : capabilities.isArtPrint
+                  ? c.eyebrow
+                  : locale === "tr"
+                    ? "AIDA'NIN STÜDYO ÜRÜNÜ"
+                    : "AIDA'S STUDIO GOODS"}
             </p>
             <h1>{product.name}</h1>
             {shortDescription && (
@@ -424,7 +479,13 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
               </aside>
             )}
             <div className="print-story-detail__purchase-intro">
-              <p className="eyebrow">{c.printInfo}</p>
+              <p className="eyebrow">
+                {capabilities.isArtPrint
+                  ? c.printInfo
+                  : locale === "tr"
+                    ? "ÜRÜN BİLGİLERİ"
+                    : "PRODUCT INFORMATION"}
+              </p>
               <DestinationControl compact />
               {sold ? (
                 <p>
@@ -445,79 +506,134 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                 </button>
               ) : isTürkiye ? (
                 <div className="print-detail-purchase">
-                  {availableSizes.length > 1 ? (
+                  {capabilities.isArtPrint &&
+                    (availableSizes.length > 1 ? (
+                      <fieldset>
+                        <legend className="eyebrow">
+                          {locale === "tr" ? "BOYUT" : "SIZE"}
+                        </legend>
+                        <div className="mt-3 grid gap-2">
+                          {availableSizes.map((option) => {
+                            const label = formatPrintSize(option);
+                            const selectedSize = option.id === size?.id;
+                            const optionSale = calculateProductSale(
+                              product.priceUsdCents,
+                              product.sale,
+                            );
+                            const optionPrice =
+                              optionSale.finalPriceMinor +
+                              option.additionalPriceUsdCents;
+                            return (
+                              <label
+                                key={option.id}
+                                className={`flex min-h-14 cursor-pointer items-center gap-3 border p-3 transition-colors focus-within:ring-2 focus-within:ring-coral ${selectedSize ? "border-green bg-green/5" : "border-ink/15"}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="detail-print-size"
+                                  checked={selectedSize}
+                                  onChange={() => setSizeId(option.id)}
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <strong className="block">
+                                    {label.primary}
+                                  </strong>
+                                  {label.secondary && (
+                                    <span className="mt-1 block text-xs text-ink/50">
+                                      {label.secondary}
+                                    </span>
+                                  )}
+                                </span>
+                                <Money
+                                  baseAmountUsdCents={optionPrice}
+                                  canonicalCurrency="TRY"
+                                  className="text-sm font-semibold"
+                                />
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    ) : formattedSize ? (
+                      <div>
+                        <p className="eyebrow">
+                          {locale === "tr" ? "BOYUT" : "SIZE"}
+                        </p>
+                        <p className="mt-2 font-semibold">
+                          {formattedSize.primary}
+                        </p>
+                        {formattedSize.secondary && (
+                          <p className="mt-1 text-sm text-ink/50">
+                            {formattedSize.secondary}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p
+                        role="alert"
+                        className="mt-3 text-sm font-semibold text-coral"
+                      >
+                        {locale === "tr"
+                          ? "Şu anda kullanılabilir baskı boyutu yok."
+                          : "No print size is currently available."}
+                      </p>
+                    ))}
+
+                  {capabilities.isTshirt && tshirtColors.length > 0 && (
                     <fieldset>
                       <legend className="eyebrow">
-                        {locale === "tr" ? "BOYUT" : "SIZE"}
+                        {locale === "tr" ? "RENK" : "COLOR"}
                       </legend>
-                      <div className="mt-3 grid gap-2">
-                        {availableSizes.map((option) => {
-                          const label = formatPrintSize(option);
-                          const selectedSize = option.id === size?.id;
-                          const optionSale = calculateProductSale(
-                            product.priceUsdCents,
-                            product.sale,
-                          );
-                          const optionPrice =
-                            optionSale.finalPriceMinor +
-                            option.additionalPriceUsdCents;
+                      <div className="mt-3 flex flex-wrap gap-3">
+                        {tshirtColors.map((color) => {
+                          const selected = color.id === selectedColor?.id;
                           return (
-                            <label
-                              key={option.id}
-                              className={`flex min-h-14 cursor-pointer items-center gap-3 border p-3 transition-colors focus-within:ring-2 focus-within:ring-coral ${selectedSize ? "border-green bg-green/5" : "border-ink/15"}`}
+                            <button
+                              key={color.id}
+                              type="button"
+                              disabled={!color.available}
+                              aria-disabled={!color.available}
+                              aria-pressed={selected}
+                              onClick={() => setColorId(color.id)}
+                              className={`relative flex min-h-12 items-center gap-2 border px-3 text-sm transition-colors ${selected ? "border-green bg-green/5 ring-1 ring-green" : "border-ink/15"} ${color.available ? "cursor-pointer" : "cursor-not-allowed opacity-40"}`}
                             >
-                              <input
-                                type="radio"
-                                name="detail-print-size"
-                                checked={selectedSize}
-                                onChange={() => setSizeId(option.id)}
-                              />
-                              <span className="min-w-0 flex-1">
-                                <strong className="block">
-                                  {label.primary}
-                                </strong>
-                                {label.secondary && (
-                                  <span className="mt-1 block text-xs text-ink/50">
-                                    {label.secondary}
-                                  </span>
+                              <span
+                                className="relative h-5 w-5 shrink-0 rounded-full border border-ink/25"
+                                style={{ backgroundColor: color.hex }}
+                                aria-hidden="true"
+                              >
+                                {!color.available && (
+                                  <span className="absolute left-[-2px] top-1/2 h-px w-6 -rotate-45 bg-ink" />
                                 )}
                               </span>
-                              <Money
-                                baseAmountUsdCents={optionPrice}
-                                canonicalCurrency="TRY"
-                                className="text-sm font-semibold"
-                              />
-                            </label>
+                              <span>{color.name}</span>
+                              {selected && (
+                                <Check size={14} aria-hidden="true" />
+                              )}
+                              <span className="sr-only">
+                                {color.available ? "Available" : "Unavailable"}
+                              </span>
+                            </button>
                           );
                         })}
                       </div>
                     </fieldset>
-                  ) : formattedSize ? (
-                    <div>
-                      <p className="eyebrow">
-                        {locale === "tr" ? "BOYUT" : "SIZE"}
-                      </p>
-                      <p className="mt-2 font-semibold">
-                        {formattedSize.primary}
-                      </p>
-                      {formattedSize.secondary && (
-                        <p className="mt-1 text-sm text-ink/50">
-                          {formattedSize.secondary}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p
-                      role="alert"
-                      className="mt-3 text-sm font-semibold text-coral"
-                    >
-                      {locale === "tr"
-                        ? "Şu anda kullanılabilir baskı boyutu yok."
-                        : "No print size is currently available."}
-                    </p>
                   )}
 
-                  {size && (
+                  {capabilities.isTshirt &&
+                    tshirtColors.length > 0 &&
+                    !selectedColor && (
+                      <p
+                        role="alert"
+                        className="mt-4 text-sm font-semibold text-coral"
+                      >
+                        {locale === "tr"
+                          ? "Bu T-shirt şu anda mevcut değil."
+                          : "This T-shirt is currently unavailable."}
+                      </p>
+                    )}
+
+                  {(capabilities.isArtPrint ? Boolean(size) : true) && (
                     <section className="mt-6 border-t border-ink/10 pt-6">
                       <p className="eyebrow">
                         {locale === "tr" ? "FİYAT" : "PRICE"}
@@ -554,7 +670,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     </section>
                   )}
 
-                  {size &&
+                  {capabilities.supportsFraming &&
+                    size &&
                     product.printOptions?.framing.unframedAvailable &&
                     product.printOptions.framing.framedAvailable && (
                       <fieldset className="mt-6 border-t border-ink/10 pt-6">
@@ -655,14 +772,28 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                       {locale === "tr" ? "SİPARİŞ ÖZETİ" : "ORDER SUMMARY"}
                     </p>
                     <div className="mt-4 space-y-2 text-sm">
+                      {capabilities.isTshirt && selectedColor && (
+                        <p className="text-ink/60">
+                          {locale === "tr" ? "Renk" : "Color"}:{" "}
+                          {selectedColor.name}
+                        </p>
+                      )}
                       <p className="flex justify-between gap-4">
-                        <span>{locale === "tr" ? "Baskı" : "Print"}</span>
+                        <span>
+                          {capabilities.isArtPrint
+                            ? locale === "tr"
+                              ? "Baskı"
+                              : "Print"
+                            : locale === "tr"
+                              ? "Ürün"
+                              : "Item"}
+                        </span>
                         <Money
                           baseAmountUsdCents={discountedPrintUnit * quantity}
                           canonicalCurrency="TRY"
                         />
                       </p>
-                      {framing === "framed" && (
+                      {capabilities.supportsFraming && framing === "framed" && (
                         <p className="flex justify-between gap-4">
                           <span>
                             {locale === "tr" ? "Siyah çerçeve" : "Black frame"}
@@ -734,7 +865,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     type="button"
                     className={`button-primary mt-6 w-full ${added ? "!bg-green !text-paper" : ""}`}
                     disabled={!canAdd || added}
-                    onClick={addConfiguredPrint}
+                    onClick={addConfiguredProduct}
                   >
                     {added ? (
                       <>

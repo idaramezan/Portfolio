@@ -34,6 +34,7 @@ import {
   formatPrintSize,
   normalizePrintSizes,
   normalizePrintOptions,
+  normalizeTshirtColors,
   usdToCents,
   validatePrintOptions,
   isAceoProduct,
@@ -294,7 +295,7 @@ export default function ProductEditor({
       publishing &&
       kind === "prints" &&
       draft.category === "tshirt" &&
-      !draft.tshirtOptions?.availableColors?.length
+      !normalizeTshirtColors(draft.tshirtOptions).length
     )
       next.options = "Select at least one T-shirt color";
     if (publishing && kind === "prints" && draft.category === "print") {
@@ -854,7 +855,9 @@ export default function ProductEditor({
                             }
                           : undefined,
                       tshirtOptions:
-                        next === "tshirt" ? { availableColors: [] } : undefined,
+                        next === "tshirt"
+                          ? { availableColors: [], colors: [] }
+                          : undefined,
                       mugOptions:
                         next === "mug" ? { color: "white" } : undefined,
                       stickerOptions: next === "sticker" ? {} : undefined,
@@ -1789,51 +1792,74 @@ export default function ProductEditor({
             </FormSection>
           )}
           {kind === "prints" && draft.category === "tshirt" && (
-            <FormSection title="Available colors">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.tshirtOptions?.availableColors?.includes(
-                    "black",
-                  )}
-                  onChange={(e) => {
-                    const colors = new Set(
-                      draft.tshirtOptions?.availableColors || [],
-                    );
-                    e.target.checked
-                      ? colors.add("black")
-                      : colors.delete("black");
-                    update({ tshirtOptions: { availableColors: [...colors] } });
-                  }}
-                />
-                <span
-                  className="h-5 w-5 rounded-full border border-ink bg-ink"
-                  aria-hidden="true"
-                />
-                Black
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.tshirtOptions?.availableColors?.includes(
-                    "white",
-                  )}
-                  onChange={(e) => {
-                    const colors = new Set(
-                      draft.tshirtOptions?.availableColors || [],
-                    );
-                    e.target.checked
-                      ? colors.add("white")
-                      : colors.delete("white");
-                    update({ tshirtOptions: { availableColors: [...colors] } });
-                  }}
-                />
-                <span
-                  className="h-5 w-5 rounded-full border border-ink/30 bg-white"
-                  aria-hidden="true"
-                />
-                White
-              </label>
+            <FormSection title="T-shirt colors">
+              <p className="mb-4 text-sm text-ink/55">
+                Configured colors appear on the product page. Turn availability
+                off to keep a color visible but prevent selection.
+              </p>
+              {(
+                [
+                  { id: "black", name: "Black", hex: "#171717" },
+                  { id: "white", name: "White", hex: "#ffffff" },
+                ] as const
+              ).map((choice) => {
+                const configured = normalizeTshirtColors(draft.tshirtOptions);
+                const color = configured.find((item) => item.id === choice.id);
+                return (
+                  <div
+                    key={choice.id}
+                    className="mb-3 flex flex-wrap items-center gap-4 border border-ink/10 p-3"
+                  >
+                    <label className="flex min-w-32 items-center gap-2 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(color)}
+                        onChange={(event) => {
+                          const next = event.target.checked
+                            ? [...configured, { ...choice, available: true }]
+                            : configured.filter(
+                                (item) => item.id !== choice.id,
+                              );
+                          update({
+                            tshirtOptions: {
+                              availableColors: next.map((item) => item.id),
+                              colors: next,
+                            },
+                          });
+                        }}
+                      />
+                      <span
+                        className="h-5 w-5 rounded-full border border-ink/30"
+                        style={{ backgroundColor: choice.hex }}
+                        aria-hidden="true"
+                      />
+                      {choice.name}
+                    </label>
+                    {color && (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={color.available}
+                          onChange={(event) => {
+                            const next = configured.map((item) =>
+                              item.id === choice.id
+                                ? { ...item, available: event.target.checked }
+                                : item,
+                            );
+                            update({
+                              tshirtOptions: {
+                                availableColors: next.map((item) => item.id),
+                                colors: next,
+                              },
+                            });
+                          }}
+                        />
+                        Available
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
               {errors.options && <ErrorText>{errors.options}</ErrorText>}
             </FormSection>
           )}

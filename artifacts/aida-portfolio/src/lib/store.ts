@@ -6,12 +6,14 @@ import {
   formatPrintSize,
   getFinishPriceDifference,
   normalizePrintOptions,
+  normalizeTshirtColors,
   isAceoProduct,
 } from "@/lib/turkiye-products";
 import type {
   PrintFraming,
   PrintProductOptions,
   TshirtColor,
+  TshirtProductOptions,
   TurkeyProductCategory,
 } from "@/lib/turkiye-products";
 import {
@@ -246,7 +248,8 @@ export interface HomepageContent {
   };
 }
 
-export type HomepagePage = "paintings" | "originals" | "prints" | "moving-image";
+export type HomepagePage =
+  "paintings" | "originals" | "prints" | "moving-image";
 
 export interface HomepageSourceSettings {
   mode: "default" | "page";
@@ -343,7 +346,7 @@ export interface ManagedProduct {
   displayOrder?: number;
   freeShippingInTurkiye?: boolean;
   printOptions?: PrintProductOptions;
-  tshirtOptions?: { availableColors: TshirtColor[] };
+  tshirtOptions?: TshirtProductOptions;
   mugOptions?: { color: "white" };
   stickerOptions?: {
     formatDescription?: string;
@@ -526,6 +529,7 @@ export interface CartItem {
   selectedSizeId?: string;
   selectedFinishId?: PrintFraming;
   selectedColor?: TshirtColor | "white";
+  selectedColorName?: string;
   expiresAt?: string;
   metadata?: {
     paletteNotes?: string;
@@ -703,13 +707,15 @@ export function getDefaultSettings(): ShopSettings {
     movingImagePage: {
       heroEyebrow: "AEDA · MOVING IMAGE",
       heroTitle: "Stories that move.",
-      heroDescription: "Animation, music visuals and small moving worlds made by Aida.",
+      heroDescription:
+        "Animation, music visuals and small moving worlds made by Aida.",
       heroBackgroundMedia: "/assets/moving-image/aeda-moving-world.m4v",
       heroFallbackImage: "/assets/moving-image/aeda-moving-world-poster.png",
       primaryCtaLabel: "View selected work",
       archiveHeading: "Moving image archive",
       commissionHeading: "Commission a moving image.",
-      commissionDescription: "Music, memory, characters, fragments of a story — tell me what you are making and what you want it to feel like.",
+      commissionDescription:
+        "Music, memory, characters, fragments of a story — tell me what you are making and what you want it to feel like.",
       featuredBackgroundMedia: "",
     },
     limitedEditionGroups: [],
@@ -1440,7 +1446,9 @@ export function getCanonicalCartItemPricing(
     const salePricing = calculateProductSale(regular, sale);
     const final = salePricing.finalPriceMinor;
     return {
-      currency: (item.displayCurrency || item.canonicalCurrency || "TRY") as CurrencyCode,
+      currency: (item.displayCurrency ||
+        item.canonicalCurrency ||
+        "TRY") as CurrencyCode,
       unitPriceCents: final,
       lineTotalCents: final * item.quantity,
       regularUnitPriceCents: regular,
@@ -1490,11 +1498,9 @@ export function getCanonicalCartItemPricing(
     const salePricing = calculateProductSale(regular, product?.sale);
     const final = salePricing.finalPriceMinor;
     return {
-      currency: (
-        item.displayCurrency ||
+      currency: (item.displayCurrency ||
         item.canonicalCurrency ||
-        (item.kind === "original" ? "USD" : "TRY")
-      ) as CurrencyCode,
+        (item.kind === "original" ? "USD" : "TRY")) as CurrencyCode,
       unitPriceCents: final,
       lineTotalCents: final * item.quantity,
       regularUnitPriceCents: regular,
@@ -1615,12 +1621,20 @@ export function loadCart(
                   )
                 : undefined;
       if (!product) return item;
+      const configuredColorImage =
+        "category" in product && product.category === "tshirt"
+          ? normalizeTshirtColors(product.tshirtOptions).find(
+              (color) => color.id === item.selectedColor,
+            )?.imageUrl
+          : undefined;
       const refreshed = {
         ...item,
         title:
           ("name" in product ? product.name : product.title) ||
           getCartItemDisplayName(item),
-        imageUrl: "imageUrl" in product ? product.imageUrl : product.coverImage,
+        imageUrl:
+          configuredColorImage ||
+          ("imageUrl" in product ? product.imageUrl : product.coverImage),
       };
       const pricing = getCanonicalCartItemPricing(refreshed, settings);
       if (!pricing) return refreshed;
@@ -1802,6 +1816,12 @@ export function isCartItemAvailable(
   const id = baseItemId.replace(/^print-product-/, "").replace(/^product-/, "");
   const product = settings.printProducts.find((entry) => entry.id === id);
   if (!product || !isPurchasable(product)) return false;
+  if (product.category === "tshirt") {
+    const color = normalizeTshirtColors(product.tshirtOptions).find(
+      (entry) => entry.id === item.selectedColor,
+    );
+    if (!color?.available) return false;
+  }
   if (item.printConfiguration) {
     const size = product.printOptions?.sizes.find(
       (entry) => entry.id === item.printConfiguration?.sizeId,

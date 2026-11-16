@@ -9,11 +9,41 @@ import {
   getPrintStartingPrice,
   getTurkiyeCataloguePrice,
   getPrintConfigurationKey,
+  getDefaultTshirtColor,
+  getProductCapabilities,
+  normalizeTshirtColors,
   normalizePrintSizes,
   normalizePrintOptions,
   usdToCents,
   validatePrintOptions,
 } from "../src/lib/turkiye-products.ts";
+
+const configuredTshirtColors = normalizeTshirtColors({
+  colors: [
+    {
+      id: "black",
+      name: "Black",
+      hex: "#111111",
+      available: false,
+      isDefault: true,
+    },
+    { id: "white", name: "White", hex: "#ffffff", available: true },
+  ],
+});
+assert.equal(configuredTshirtColors.length, 2);
+assert.equal(
+  getDefaultTshirtColor({ colors: configuredTshirtColors })?.id,
+  "white",
+);
+assert.equal(getProductCapabilities("tshirt").supportsFraming, false);
+assert.equal(getProductCapabilities("print").supportsFraming, true);
+assert.deepEqual(
+  normalizeTshirtColors({ availableColors: ["black"] }).map((color) => [
+    color.id,
+    color.available,
+  ]),
+  [["black", true]],
+);
 
 import {
   getMysteryMailCountdown,
