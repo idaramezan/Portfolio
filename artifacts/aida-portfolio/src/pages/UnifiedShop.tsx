@@ -117,7 +117,9 @@ const copy = {
   },
 } as const;
 
-export default function UnifiedShop({ embeddedAsHomepage = false }: { embeddedAsHomepage?: boolean } = {}) {
+export default function UnifiedShop({
+  embeddedAsHomepage = false,
+}: { embeddedAsHomepage?: boolean } = {}) {
   const { locale } = useLocale();
   const t = copy[locale];
   const settings = useShopSettings();
@@ -469,9 +471,11 @@ function ProductCatalogue({
               cardVariant?.href || fallback,
             );
             const href =
-              kind === "originals"
-                ? `/artworks/${product.slug || product.id}`
-                : `/shop/prints/${product.slug || product.id}`;
+              !local && product.category === "tshirt" && linked?.slug
+                ? `/shop/fourthwall/${linked.slug}`
+                : kind === "originals"
+                  ? `/artworks/${product.slug || product.id}`
+                  : `/shop/prints/${product.slug || product.id}`;
             const price =
               kind === "originals" ? undefined : presentation.amountMinor !==
                   null && presentation.currency ? (

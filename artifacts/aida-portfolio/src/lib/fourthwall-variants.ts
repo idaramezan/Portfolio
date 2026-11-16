@@ -9,12 +9,17 @@ export type ResolvedFourthwallVariant = ProductFourthwallVariant & {
 };
 
 export function hasConfiguredFourthwallOptions(product: ManagedProduct) {
-  return Boolean(
-    product.fourthwallVariantGroupEnabled &&
-    product.fourthwallVariants?.some(
-      (option) => option.enabled && option.fourthwallProductId,
-    ),
-  );
+  if (product.fourthwallVariantGroupEnabled)
+    return Boolean(
+      product.fourthwallVariants?.some(
+        (option) => option.enabled && option.fourthwallProductId,
+      ),
+    );
+
+  // Direct links are the canonical setup for merchandise such as T-shirts.
+  // They resolve to a single Fourthwall product whose own variants provide
+  // color, size, availability, imagery and pricing.
+  return Boolean(product.fourthwallProductId || product.fourthwallProductUrl);
 }
 
 export function getPurchasableFourthwallOptions(
