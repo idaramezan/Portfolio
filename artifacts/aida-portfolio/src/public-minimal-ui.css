@@ -2959,8 +2959,8 @@
 }
 @media(max-width:767px) {
   [data-public-site] .site-header .site-header__support {
-    min-height: 38px;
-    padding: .55rem .65rem;
+    min-height: 36px;
+    padding: .45rem .5rem;
     font-size: .68rem;
   }
 }

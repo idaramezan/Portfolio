@@ -4,7 +4,7 @@ export type SiteLocale = "en" | "tr";
 
 export const SUPPORT_AIDA_URL = "https://checkout.aedaart.com/pages/donation";
 export const supportAidaLabel = (locale: SiteLocale) =>
-  locale === "tr" ? "Aida’ya Destek Ol" : "Support Aida";
+  locale === "tr" ? "Bağış Yap" : "Donate";
 
 const STORAGE_KEY = "aida-site-language";
 
