@@ -61,7 +61,9 @@ assert.ok(
   ) && !cart.includes("wa.me/"),
 );
 assert.ok(
-  cart.includes("calculateTurkiyeOrderShipping(subtotal)") &&
+  cart.includes("calculateTurkiyeShippingSummary(merchandiseToday)") &&
+    cart.includes("turkiyeShipping.shippingMinor") &&
+    cart.includes("turkiyeShipping.freeShippingUnlocked") &&
     cart.includes("TURKIYE_FREE_SHIPPING_THRESHOLD_MINOR") &&
     cart.includes('role="progressbar"'),
 );

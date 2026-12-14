@@ -286,7 +286,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     pricing.unitPriceCents > 0 &&
     quantity <= maximum;
   const addConfiguredProduct = () => {
-    if (!canAdd) {
+    if (drop || !canAdd) {
       setPurchaseError(
         capabilities.isTshirt && tshirtColors.length && !selectedColor
           ? locale === "tr"

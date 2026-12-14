@@ -24,14 +24,21 @@ export async function deliverProductDrops(dropId?: string) {
     const interest = result.rows[0];
     if (!interest) break;
     const eligibility = await pool.query(
-      `SELECT s.unsubscribe_token, s.locale FROM newsletter_subscribers s
-        JOIN product_drops d ON d.id=$2
-        WHERE s.email=$1 AND s.unsubscribed_at IS NULL AND s.unsubscribe_token IS NOT NULL
-          AND d.status='published' AND d.release_at <= now()`,
+      `SELECT s.unsubscribe_token, s.locale, s.unsubscribed_at,
+          (d.status='published' AND d.release_at <= now()) AS due
+        FROM product_drops d LEFT JOIN newsletter_subscribers s ON s.email=$1
+        WHERE d.id=$2`,
       [interest.email, interest.drop_id],
     );
     const subscriber = eligibility.rows[0];
-    if (!subscriber) {
+    if (!subscriber?.due) {
+      await pool.query(
+        "UPDATE product_drop_interests SET delivery_status='pending' WHERE drop_id=$1 AND email=$2",
+        [interest.drop_id, interest.email],
+      );
+      continue;
+    }
+    if (!subscriber.unsubscribe_token || subscriber.unsubscribed_at) {
       await pool.query(
         "UPDATE product_drop_interests SET delivery_status='ineligible' WHERE drop_id=$1 AND email=$2",
         [interest.drop_id, interest.email],
