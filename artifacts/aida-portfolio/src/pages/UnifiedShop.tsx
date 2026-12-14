@@ -441,13 +441,21 @@ function ProductCatalogue({
       : products.filter((product) =>
           local
             ? product.availableInTurkiye !== false
-            : hasConfiguredFourthwallOptions(product),
+            : product.releasePreview || hasConfiguredFourthwallOptions(product),
         );
   return (
     <section className="section-shell unified-shop__catalog">
       {visible.length || externalProducts.length ? (
         <div className="unified-product-grid catalog-gallery-grid">
           {visible.map((product, index) => {
+            if (product.releasePreview || releases.find(product.id))
+              return <EditorialProductCard key={product.id}
+                href={`/shop/prints/${product.slug || product.id}`}
+                image={product.imageUrl}
+                alt={product.altText || product.name}
+                imagePriority={index < 3}
+                title={product.name}
+                metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />;
             const linked = international.products.find(
               (item) => item.id === product.fourthwallProductId,
             );

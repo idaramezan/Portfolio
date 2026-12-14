@@ -54,7 +54,7 @@ export default function ManagedProductCard({
   const configurable = productNeedsOptions(product);
   const openDetails = onView || onChooseOptions;
   const price =
-    product.category === "print"
+    product.releasePreview ? 0 : product.category === "print"
       ? getPrintStartingPrice(product.priceUsdCents, product.printOptions)
       : product.priceUsdCents;
 

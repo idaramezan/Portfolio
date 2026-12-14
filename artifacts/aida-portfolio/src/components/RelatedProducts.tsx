@@ -80,6 +80,13 @@ export default function RelatedProducts({
         </header>
         <div className="related-products__grid">
           {related.map((product, index) => {
+            if (product.releasePreview)
+              return <EditorialProductCard key={product.id}
+                href={`/shop/prints/${product.slug || product.id}`}
+                image={getArtworkImage(product, index)}
+                alt={product.altText || product.name}
+                title={product.name}
+                metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />;
             const linked = product.fourthwallProductId
               ? international.products.find(
                   (item) => item.id === product.fourthwallProductId,

@@ -168,6 +168,30 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       </section>
     );
 
+  if (preview)
+    return (
+      <section className="section-shell print-story-detail">
+        <Link href={defaultBack} className="button-link print-story-detail__back">{c.backPrints}</Link>
+        <div className="print-story-detail__layout">
+          <div className="print-story-detail__media">
+            <ProductImageLightbox images={[...new Set([
+              product.imageUrl,
+              ...(isTürkiye
+                ? product.galleryImagesTurkiye ?? product.galleryImages ?? []
+                : product.galleryImagesInternational ?? product.galleryImages ?? []),
+            ])].filter(Boolean).map((src) => ({ src, alt: product.altText || product.name }))} />
+          </div>
+          <article className="print-story-detail__story">
+            <h1>{product.name}</h1>
+            {drop ? <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id}
+              locale={locale} country={destination?.countryCode} /> : <p className="eyebrow">
+              {locale === "tr" ? "YAKINDA SATIŞTA" : "COMING SOON"}
+            </p>}
+          </article>
+        </div>
+      </section>
+    );
+
   const shortDescription = product.description;
   const fullDescription = product.fullDescription || product.description;
   const requestedEditionId = query.get("limited");
@@ -214,7 +238,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     availableSizes.find((option) => option.isBaseSize) ||
     availableSizes[0];
   const formattedSize = size ? formatPrintSize(size) : null;
-  const baseSale = calculateProductSale(product.priceUsdCents ?? 0, product.sale);
+  const baseSale = calculateProductSale(product.priceUsdCents, product.sale);
   const frameAdditional =
     product.printOptions?.framing.frameAdditionalPriceUsdCents || 0;
   const sizeAdditional = size?.additionalPriceUsdCents || 0;
@@ -249,7 +273,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
         1,
         Math.min(
           product.maxPerUser || 1,
-          product.inventory ?? product.maxPerUser,
+          product.inventory ?? product.maxPerUser ?? 1,
         ),
       );
   const hasPurchasableConfiguration = capabilities.isArtPrint
