@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import SaleEditor from "@/components/admin/SaleEditor";
+import { fourthwallAdminLabel, fourthwallAdminType, newLocalPrintOptions } from "@/lib/fourthwall-admin";
 import { useInternationalProducts } from "@/hooks/use-international";
 import {
   saveShopSettingsAndWait,
@@ -68,6 +69,7 @@ export default function ProductEditor({
   const fourthwall = useInternationalProducts();
   const [catalogSearch, setCatalogSearch] = useState("");
   const [relatedSearch, setRelatedSearch] = useState("");
+  const [relatedOnly, setRelatedOnly] = useState(false);
   const existing: any = isNew ? null : productRepository.getById(kind, id);
   const uniqueId = () =>
     `${isMail ? "mail" : kind.slice(0, -1)}-${crypto.randomUUID()}`;
@@ -129,26 +131,7 @@ export default function ProductEditor({
         freeShippingInTurkiye: false,
         printOptions:
           kind === "prints"
-            ? {
-                sizes: [
-                  {
-                    id: "13x18",
-                    label: "13 × 18 cm",
-                    widthCm: 13,
-                    heightCm: 18,
-                    additionalPriceUsdCents: 0,
-                    available: true,
-                    isBaseSize: true,
-                    displayOrder: 1,
-                  },
-                ],
-                framing: {
-                  unframedAvailable: true,
-                  framedAvailable: false,
-                  defaultFinish: "unframed",
-                  frameAdditionalPriceUsdCents: 0,
-                },
-              }
+            ? newLocalPrintOptions()
             : undefined,
       };
   const [draft, setDraft] = useState<any>(() => {
@@ -748,7 +731,7 @@ export default function ProductEditor({
                   );
                   return (
                     <option key={product.id} value={product.id} disabled={linked}>
-                      {product.name} · {product.price.formatted}
+                      {fourthwallAdminLabel(product, settings.fourthwallClassifications)}
                       {linked ? " · Already linked" : ""}
                       {!product.available ? " · Unavailable on Fourthwall" : ""}
                     </option>
@@ -792,15 +775,22 @@ export default function ProductEditor({
                 <input className={field} value={relatedSearch} onChange={(event) => setRelatedSearch(event.target.value)} />
               </label>
               <label className="mt-3 block">Related {relatedFormat} product
+                <span className="block text-sm">
+                  <input type="checkbox" checked={relatedOnly} onChange={(event) => setRelatedOnly(event.target.checked)} /> Show only classified {relatedFormat} products
+                </span>
                 <select className={field} value={related?.fourthwallProductId || ""} onChange={(event) => configure(primaryFormat, event.target.value)}>
                   <option value="">None</option>
                   {fourthwall.products.filter((product) => product.id !== draft.fourthwallProductId &&
-                    (product.id === related?.fourthwallProductId || product.name.toLowerCase().includes(relatedSearch.trim().toLowerCase())))
+                    (product.id === related?.fourthwallProductId ||
+                      ((!relatedOnly || fourthwallAdminType(product, settings.fourthwallClassifications)?.toLowerCase() === relatedFormat) &&
+                        fourthwallAdminLabel(product, settings.fourthwallClassifications).toLowerCase().includes(relatedSearch.trim().toLowerCase()))))
+                    .sort((first, second) => Number(fourthwallAdminType(second, settings.fourthwallClassifications)?.toLowerCase() === relatedFormat)
+                      - Number(fourthwallAdminType(first, settings.fourthwallClassifications)?.toLowerCase() === relatedFormat))
                     .map((product) => <option key={product.id} value={product.id} disabled={
                       settings.printProducts.some((listing) => listing.id !== draft.id &&
                         (listing.fourthwallProductId === product.id || listing.fourthwallVariants?.some(
                           (option) => option.fourthwallProductId === product.id)))
-                    }>{product.name}</option>)}
+                    }>{fourthwallAdminLabel(product, settings.fourthwallClassifications)}</option>)}
                 </select>
               </label>
               <details className="mt-4">
@@ -983,26 +973,7 @@ export default function ProductEditor({
                         : {}),
                       printOptions:
                         next === "print"
-                          ? draft.printOptions || {
-                              sizes: [
-                                {
-                                  id: "13x18",
-                                  label: "13 × 18 cm",
-                                  widthCm: 13,
-                                  heightCm: 18,
-                                  additionalPriceUsdCents: 0,
-                                  available: true,
-                                  isBaseSize: true,
-                                  displayOrder: 1,
-                                },
-                              ],
-                              framing: {
-                                unframedAvailable: true,
-                                framedAvailable: false,
-                                defaultFinish: "unframed",
-                                frameAdditionalPriceUsdCents: 0,
-                              },
-                            }
+                          ? draft.printOptions || newLocalPrintOptions()
                           : undefined,
                       tshirtOptions:
                         next === "tshirt"

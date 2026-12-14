@@ -415,6 +415,7 @@ export interface WhatsAppSettings {
 }
 
 export interface ShopSettings {
+  fourthwallClassifications?: Record<string, import("./fourthwall-admin").FourthwallAdminType>;
   whatsapp: WhatsAppSettings;
   printProducts: ManagedProduct[];
   originalProducts: ManagedProduct[];

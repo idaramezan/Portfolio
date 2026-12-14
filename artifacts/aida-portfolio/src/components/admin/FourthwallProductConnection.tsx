@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, Plus, Search, Trash2 } from "lucide-react";
 import { useInternationalProducts } from "@/hooks/use-international";
+import { useShopSettings } from "@/hooks/use-shop-settings";
+import { fourthwallAdminLabel } from "@/lib/fourthwall-admin";
 import type {
   FourthwallVariantType,
   ManagedProduct,
@@ -45,15 +47,16 @@ export default function FourthwallProductConnection({
   onChange: (patch: Partial<ManagedProduct>) => void;
 }) {
   const international = useInternationalProducts();
+  const { fourthwallClassifications } = useShopSettings();
   const [search, setSearch] = useState("");
   const options = useMemo(
     () =>
       international.products.filter((item) =>
-        item.name
+        fourthwallAdminLabel(item, fourthwallClassifications)
           .toLocaleLowerCase()
           .includes(search.trim().toLocaleLowerCase()),
       ),
-    [international.products, search],
+    [international.products, search, fourthwallClassifications],
   );
   const supportsGrouped = product.kind === "print";
   const grouped =
@@ -246,7 +249,7 @@ export default function FourthwallProductConnection({
                               <option value="">Select a product</option>
                               {options.map((item) => (
                                 <option key={item.id} value={item.id}>
-                                  {item.name}
+                                  {fourthwallAdminLabel(item, fourthwallClassifications)}
                                 </option>
                               ))}
                             </select>
@@ -346,7 +349,7 @@ export default function FourthwallProductConnection({
               <option value="">No connection</option>
               {options.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name}
+                  {fourthwallAdminLabel(item, fourthwallClassifications)}
                 </option>
               ))}
             </select>

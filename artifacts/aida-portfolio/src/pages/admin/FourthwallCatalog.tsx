@@ -4,6 +4,7 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { useInternationalProducts } from "@/hooks/use-international";
 import { useShopSettings } from "@/hooks/use-shop-settings";
 import { loadShopSettings, saveShopSettingsAndWait, type ManagedProduct } from "@/lib/store";
+import { fourthwallAdminLabel, fourthwallTypes, localCategoryForType, newLocalPrintOptions, type FourthwallAdminType } from "@/lib/fourthwall-admin";
 
 export default function FourthwallCatalog() {
   const catalog = useInternationalProducts();
@@ -35,22 +36,20 @@ export default function FourthwallCatalog() {
           };
         } else if (publish) {
           if (!source.primaryImage?.url) throw new Error(`${source.name} needs a Fourthwall image.`);
-          const apparel = source.variants.some((variant) => variant.attributes?.color && /^(XS|S|M|L|XL|[2-9]XL)$/i.test(variant.attributes.size?.name || ""));
+          const type = current.fourthwallClassifications?.[source.id];
+          if (!type) throw new Error(`Classify ${source.name} before publishing it.`);
+          const category = localCategoryForType(type);
           const colorNames = [...new Set(source.variants.flatMap((variant) => variant.attributes?.color?.name || []))];
           const now = new Date().toISOString();
           products.push({
             id: crypto.randomUUID(), kind: "print", name: source.name, description: source.description || "",
             imageUrl: source.primaryImage.url, galleryImages: source.images.map((image) => image.url), dimension: "",
-            category: apparel ? "tshirt" : "print", status: "published", available: true,
+            category, status: "published", available: true,
             maxPerUser: 1, availableInTurkiye: true, availableInternationally: true,
             priceMinor: price, priceUsdCents: price!, priceCurrency: "TRY", createdAt: now,
             useFourthwallPresentation: true, fourthwallProductId: source.id, fourthwallProductUrl: source.externalUrl,
-            ...(apparel ? { tshirtOptions: { colors: colorNames.map((name) => ({ id: name.trim().toLowerCase(), name, hex: "#d6d1c8", available: true })) } } : {
-              printOptions: {
-                sizes: [{ id: "standard", label: "Standard", available: true, additionalPriceUsdCents: 0, isBaseSize: true, displayOrder: 1 }],
-                framing: { unframedAvailable: true, framedAvailable: false, frameAdditionalPriceUsdCents: 0 },
-              },
-            }),
+            ...(category === "tshirt" ? { tshirtOptions: { colors: colorNames.map((name) => ({ id: name.trim().toLowerCase(), name, hex: "#d6d1c8", available: true })) } } : {}),
+            ...(category === "print" ? { printOptions: newLocalPrintOptions() } : {}),
           });
         }
       }
@@ -75,14 +74,30 @@ export default function FourthwallCatalog() {
     </div>
     <p role="status">{message || (catalog.loading ? "Loading Fourthwall catalog…" : catalog.error ? "Fourthwall catalog unavailable." : "")}</p>
     <ul className="mt-4 divide-y">
-      {catalog.products.filter((source) => source.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+      {catalog.products.filter((source) => fourthwallAdminLabel(source, settings.fourthwallClassifications).toLowerCase().includes(query.trim().toLowerCase()) &&
         (!publishedOnly || linked(settings.printProducts, source.id)?.status === "published")).map((source) => {
         const listing = linked(settings.printProducts, source.id);
         return <li className="flex flex-wrap items-center gap-4 py-3" key={source.id}>
           <input type="checkbox" aria-label={`Select ${source.name}`} checked={selected.includes(source.id)} onChange={(event) =>
             setSelected((previous) => event.target.checked ? [...previous, source.id] : previous.filter((id) => id !== source.id))} />
           {source.primaryImage && <img className="h-16 w-16 object-cover" src={source.primaryImage.url} alt="" loading="lazy" />}
-          <div><strong>{source.name}</strong><p>{source.price.formatted} · {source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"} · {listing?.status || "Not published"}</p></div>
+          <div><strong>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong><p>{source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"} · {listing?.status || "Not published"}</p></div>
+          <label>Fourthwall type <select className="border p-1" disabled={busy}
+            value={settings.fourthwallClassifications?.[source.id] || ""}
+            onChange={async (event) => {
+              const type = event.target.value as FourthwallAdminType;
+              if (!type) return;
+              setBusy(true);
+              try {
+                const current = loadShopSettings();
+                await saveShopSettingsAndWait({ ...current, fourthwallClassifications: { ...current.fourthwallClassifications, [source.id]: type } });
+                setMessage("Fourthwall type saved.");
+              } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save classification."); }
+              finally { setBusy(false); }
+            }}>
+            <option value="" disabled>Unclassified</option>
+            {fourthwallTypes.map((type) => <option key={type}>{type}</option>)}
+          </select></label>
           <label>Türkiye price (TRY) <input className="w-28 border p-1" type="number" min=".01" step=".01"
             value={prices[source.id] ?? (listing ? String((listing.priceMinor ?? listing.priceUsdCents) / 100) : "")}
             onChange={(event) => setPrices((previous) => ({ ...previous, [source.id]: event.target.value }))} /></label>
