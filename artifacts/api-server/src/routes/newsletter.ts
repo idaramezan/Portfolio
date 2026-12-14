@@ -5,6 +5,7 @@ import {
   type Response,
 } from "express";
 import { pool } from "@workspace/db";
+import { deliverProductInterestAdminEmail } from "../lib/product-drop-admin-mail";
 import {
   CONTACT_EMAIL,
   emailShell,
@@ -1762,32 +1763,46 @@ router.post("/", async (req, res) => {
     await ensureDeliveryColumns();
     const normalizedEmail = email.toLowerCase().trim();
     if (req.body?.productDropId) {
-      const { productDropId, productId, consentToStudioLetter } = req.body;
-      if (!/^[a-f0-9-]{36}$/i.test(String(productDropId)) ||
-        typeof productId !== "string" || consentToStudioLetter !== true)
-        return res.status(400).json({ error: "Release and newsletter consent are required." });
-      const preferences = await pool.query(
-        "SELECT 1 FROM newsletter_subscribers WHERE email=$1 AND unsubscribed_at IS NOT NULL",
-        [normalizedEmail],
-      );
-      if (preferences.rowCount)
-        return res.status(409).json({ error: "This address is unsubscribed from studio emails." });
+      const { productDropId, productId, consentToStudioLetter, country, format } = req.body;
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(productDropId)) ||
+        typeof productId !== "string" || productId.length > 200 || normalizedEmail.length > 254)
+        return res.status(400).json({ error: "A valid release and product are required." });
       const signup = await pool.query(
         `WITH eligible AS (
-           SELECT d.id FROM product_drops d JOIN product_drop_products p ON p.drop_id=d.id
-           WHERE d.id=$1 AND p.product_id=$2 AND d.status='published' AND d.release_at > now()
+           SELECT d.id,d.name,product->>'name' AS title,product->>'imageUrl' AS image_url
+           FROM product_drops d JOIN product_drop_products p ON p.drop_id=d.id
+           JOIN shop_settings settings ON settings.id='primary'
+           CROSS JOIN LATERAL jsonb_array_elements(settings.payload->'printProducts') AS product
+           WHERE d.id=$1 AND p.product_id=$2 AND product->>'id'=$2
+             AND product->>'status'='published' AND d.status='published' AND d.release_at > now()
          ), subscriber AS (
-           INSERT INTO newsletter_subscribers (email, source, locale, unsubscribe_token)
-           SELECT $3, 'product-drop', $4, gen_random_uuid()::text FROM eligible
-           ON CONFLICT (email) DO NOTHING
+           INSERT INTO newsletter_subscribers (email,source,locale,unsubscribe_token)
+           SELECT $3,'product-drop',$4,gen_random_uuid()::text FROM eligible WHERE $5::boolean
+           ON CONFLICT (email) DO NOTHING RETURNING email
+         ), interest AS (
+           INSERT INTO product_drop_interests(drop_id,email,product_id,locale)
+           SELECT id,$3,$2,$4 FROM eligible
+           ON CONFLICT (drop_id,email) DO UPDATE SET email=excluded.email
+           RETURNING drop_id,email
+         ), registration AS (
+           INSERT INTO product_drop_registrations
+             (drop_id,email,product_id,product_title,drop_name,image_url,country,format,newsletter_consent_at,new_subscriber)
+           SELECT e.id,i.email,$2,coalesce(e.title,'Artwork'),e.name,e.image_url,$6,$7,
+             CASE WHEN $5::boolean THEN now() END,EXISTS(SELECT 1 FROM subscriber)
+           FROM eligible e JOIN interest i ON i.drop_id=e.id
+           ON CONFLICT (drop_id,email,product_id) DO UPDATE SET
+             newsletter_consent_at=coalesce(product_drop_registrations.newsletter_consent_at,excluded.newsletter_consent_at),
+             new_subscriber=product_drop_registrations.new_subscriber OR excluded.new_subscriber
+           RETURNING admin_delivery_key,admin_status
          )
-         INSERT INTO product_drop_interests(drop_id,email,product_id,locale)
-         SELECT id,$3,$2,$4 FROM eligible
-         ON CONFLICT (drop_id,email) DO UPDATE SET email=excluded.email
-         RETURNING drop_id`,
-        [productDropId, productId, normalizedEmail, req.body.locale === "tr" ? "tr" : "en"],
+         SELECT (SELECT admin_delivery_key FROM registration WHERE admin_status='pending') AS admin_delivery_key FROM eligible`,
+        [productDropId, productId, normalizedEmail, req.body.locale === "tr" ? "tr" : "en",
+          consentToStudioLetter === true, /^[A-Z]{2}$/.test(String(country)) ? country : null,
+          ["poster","framed"].includes(format) ? format : null],
       );
       if (!signup.rowCount) return res.status(410).json({ error: "This signup has ended." });
+      const key = signup.rows[0]?.admin_delivery_key;
+      if (key) void deliverProductInterestAdminEmail(key).catch(() => {});
       return res.json({ ok: true });
     }
     const normalizedName =

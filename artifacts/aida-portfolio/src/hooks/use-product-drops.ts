@@ -8,6 +8,7 @@ export type ProductDrop = {
   release_at: string;
   product_ids: string[];
   fourthwall_ids?: string[];
+  fourthwall_listings?: { id: string; listingId: string; format?: string }[];
 };
 
 export function useProductDrops() {

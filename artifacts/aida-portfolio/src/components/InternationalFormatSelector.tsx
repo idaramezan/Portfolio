@@ -47,6 +47,7 @@ const words = {
 } as const;
 
 export type SelectedFourthwallMedia = {
+  format?: string;
   optionId: string;
   images: Array<{ src: string; alt: string }>;
 };
@@ -149,6 +150,7 @@ export default function InternationalFormatSelector({
   useLayoutEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
     onMediaChange?.({
+      format: activeOption?.variantType,
       optionId: activeOption?.id || "",
       images: getFourthwallDisplayImages(activeOption, product.name),
     });

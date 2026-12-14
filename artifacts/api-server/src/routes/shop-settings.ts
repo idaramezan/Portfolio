@@ -230,6 +230,12 @@ router.get("/product-drops", async (_request, response) => {
     serverNow: Date.now(),
     drops: result.rows.map((drop) => ({
       ...drop,
+      fourthwall_listings: products
+        .filter((product: { id: string }) => drop.product_ids.includes(product.id))
+        .flatMap((product: { id: string; fourthwallProductId?: string; fourthwallVariants?: Array<{ fourthwallProductId: string; variantType: string }> }) => [
+          ...(product.fourthwallProductId ? [{ id: product.fourthwallProductId, listingId: product.id }] : []),
+          ...(product.fourthwallVariants || []).map((variant) => ({ id: variant.fourthwallProductId, listingId: product.id, format: variant.variantType })),
+        ]),
       fourthwall_ids: products
         .filter((product: { id: string }) => drop.product_ids.includes(product.id))
         .flatMap((product: { fourthwallProductId?: string; fourthwallVariants?: Array<{ fourthwallProductId: string }> }) =>
@@ -248,12 +254,17 @@ router.get("/admin/product-drops", requireAdmin, async (_request, response) => {
 
 router.get("/admin/product-drops/:id/interests", requireAdmin, async (request, response) => {
   const result = await pool.query(
-    `SELECT i.email, i.product_id, i.subscribed_at,
+    `SELECT i.email, r.product_id, r.product_title, coalesce(r.drop_name,d.name) AS drop_name,
+       r.format,r.country,r.admin_status,r.new_subscriber,
+       coalesce(r.subscribed_at,i.subscribed_at) AS subscribed_at,
        CASE WHEN i.delivery_status IN ('sending', 'failed') AND i.first_attempt_at <= now()-interval '20 hours'
          THEN 'needs review' ELSE i.delivery_status END AS delivery_status,
-       s.unsubscribed_at IS NULL AND s.id IS NOT NULL AS eligible
+       CASE WHEN s.unsubscribed_at IS NOT NULL THEN 'Unsubscribed'
+         WHEN s.id IS NOT NULL THEN 'Subscribed' ELSE 'Release only' END AS newsletter_status
        FROM product_drop_interests i LEFT JOIN newsletter_subscribers s ON s.email=i.email
-       WHERE i.drop_id=$1 ORDER BY i.subscribed_at DESC`,
+       JOIN product_drops d ON d.id=i.drop_id
+       LEFT JOIN product_drop_registrations r ON r.drop_id=i.drop_id AND r.email=i.email
+       WHERE i.drop_id=$1 ORDER BY coalesce(r.subscribed_at,i.subscribed_at) DESC`,
     [request.params.id],
   );
   response.setHeader("Cache-Control", "no-store");

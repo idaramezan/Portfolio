@@ -223,7 +223,11 @@ export default function FourthwallProductDetail() {
               {text.unavailable}
             </p>
           )}
-          {drop && <ProductDropSignup key={drop.id} drop={drop} productId={drop.product_ids[0]} now={releases.now} locale={locale} />}
+          {drop && (() => {
+            const listing = drop.fourthwall_listings?.find((entry) => entry.id === product.id && entry.format)
+              || drop.fourthwall_listings?.find((entry) => entry.id === product.id);
+            return listing && <ProductDropSignup key={drop.id} drop={drop} productId={listing.listingId} format={listing.format} now={releases.now} locale={locale} />;
+          })()}
         </article>
       </div>
     </section>

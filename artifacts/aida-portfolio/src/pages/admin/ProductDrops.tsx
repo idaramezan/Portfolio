@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
+import ProductDropInterests, { type DropInterest } from "@/components/admin/ProductDropInterests";
 import { useShopSettings } from "@/hooks/use-shop-settings";
 import type { ProductDrop } from "@/hooks/use-product-drops";
 
@@ -23,9 +24,15 @@ export default function ProductDrops() {
   const [draft, setDraft] = useState(blank);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [interests, setInterests] = useState<Array<{ email: string; delivery_status: string; subscribed_at: string }>>([]);
+  const [interests, setInterests] = useState<DropInterest[]>([]);
   const refresh = async () => setDrops((await request()).drops);
-  useEffect(() => { void refresh().catch((error) => setMessage(error.message)); }, []);
+  useEffect(() => {
+    void request().then(({ drops: loaded }: { drops: ProductDrop[] }) => {
+      setDrops(loaded);
+      const selected = loaded.find((drop) => drop.id === new URLSearchParams(window.location.search).get("drop"));
+      if (selected) setDraft({ ...selected, release_at: istanbulInput(selected.release_at) });
+    }).catch((error) => setMessage(error.message));
+  }, []);
   useEffect(() => {
     let active = true;
     setInterests([]);
@@ -77,8 +84,8 @@ export default function ProductDrops() {
         <button className="button-primary" disabled={saving}>Save Product Drop</button>
       </form>
       {draft.id && <section className="mt-6">
-        <h2>{interests.length} interested subscribers</h2>
-        <ul>{interests.map((entry) => <li key={entry.email}>{entry.email} · {entry.delivery_status} · {new Date(entry.subscribed_at).toLocaleDateString()}</li>)}</ul>
+        <ProductDropInterests key={draft.id} interests={interests} products={printProducts.filter((product) => drops.find((drop) => drop.id === draft.id)?.product_ids.includes(product.id))} />
+        <h2 className="mt-5 font-serif text-2xl">Notifications</h2>
         <details className="my-4"><summary>Preview release notification</summary>
           <p>It's here! Orders are now open.</p><p>The piece you've been waiting for is now available.</p><p>Explore the release → Aeda Art</p>
         </details>

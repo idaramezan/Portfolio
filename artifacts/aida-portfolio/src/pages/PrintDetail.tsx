@@ -918,7 +918,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   </Link>
                 </>
               )}
-              {drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale} />}
+              {drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale}
+                country={destination?.countryCode} format={isTürkiye && capabilities.isArtPrint ? localFormat : selectedInternationalMedia?.format} />}
             </div>
             {fullDescription && fullDescription !== shortDescription && (
               <div className="print-story-detail__full">

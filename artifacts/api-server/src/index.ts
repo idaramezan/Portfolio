@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { deliverProductDrops } from "./lib/product-drop-delivery";
+import { deliverProductInterestAdminEmail } from "./lib/product-drop-admin-mail";
 
 const rawPort = process.env["PORT"];
 
@@ -30,6 +31,7 @@ app.listen(port, (err) => {
       running = true;
       try {
         await deliverProductDrops();
+        await deliverProductInterestAdminEmail();
       } catch {
         logger.warn("Product drop notification scan failed");
       } finally {

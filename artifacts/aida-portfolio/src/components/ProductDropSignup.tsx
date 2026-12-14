@@ -1,13 +1,16 @@
 import { useState } from "react";
 import type { ProductDrop } from "@/hooks/use-product-drops";
 
-export default function ProductDropSignup({ drop, productId, now, locale }: {
+export default function ProductDropSignup({ drop, productId, now, locale, country, format }: {
   drop: ProductDrop;
   productId: string;
   now: number;
   locale: "en" | "tr";
+  country?: string;
+  format?: string;
 }) {
   const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const tr = locale === "tr";
   if (drop.status === "cancelled")
@@ -39,7 +42,7 @@ export default function ProductDropSignup({ drop, productId, now, locale }: {
             const response = await fetch("/api/newsletter", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, productDropId: drop.id, productId, locale, consentToStudioLetter: true }),
+              body: JSON.stringify({ email, productDropId: drop.id, productId, locale, country, format, consentToStudioLetter: consent }),
             });
             setState(response.ok ? "done" : "error");
           } catch {
@@ -50,7 +53,8 @@ export default function ProductDropSignup({ drop, productId, now, locale }: {
             onChange={(event) => setEmail(event.target.value)}
             aria-label={tr ? "E-posta adresin" : "Your email address"}
             placeholder={tr ? "E-posta adresin" : "Your email address"} />
-          <label className="text-sm"><input type="checkbox" required /> {tr ? "Satış bildirimi ve atölye e-postalarını kabul ediyorum." : "I agree to receive the release notice and studio emails."}</label>
+          <p className="text-sm">{tr ? "Bu ürün satışa çıktığında bir e-posta alacaksın." : "We’ll email you when this product is released."}</p>
+          <label className="text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> {tr ? "Atölye haberlerine de abone olmak istiyorum (isteğe bağlı)." : "Also subscribe me to studio news (optional)."}</label>
           <button className="button-primary" disabled={state === "busy"}>{tr ? "Satış başladığında bana haber ver" : "Notify me when it's available"}</button>
           {state === "error" && <p role="alert">{tr ? "Kayıt başarısız. Tekrar dene." : "Signup failed. Please try again."}</p>}
           <small>{tr ? "Spam yok. Sadece önemli duyurular ve ara sıra atölyeden haberler." : "No spam. Just important releases and occasional studio updates."}</small>
