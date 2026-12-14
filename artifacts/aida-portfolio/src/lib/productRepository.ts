@@ -31,7 +31,7 @@ const canonicalize = <T extends ManagedProduct | StudioMailPackage>(
     ...product,
     ...(isOriginal
       ? {
-          priceCurrency: "USD",
+          priceCurrency: product.priceCurrency === "TRY" ? "TRY" : "USD",
           priceMinor: product.priceMinor ?? product.priceUsdCents,
           artworkSurface: normalizeArtworkSurface(
             (product as ManagedProduct).artworkSurface,

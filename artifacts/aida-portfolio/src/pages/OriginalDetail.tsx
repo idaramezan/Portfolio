@@ -1,3 +1,6 @@
+import { useProductDrops } from "@/hooks/use-product-drops";
+import ProductDropSignup from "@/components/ProductDropSignup";
+import { linkedOriginal, originalTryPrice } from "@/lib/linked-original";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link, useRoute } from "wouter";
@@ -15,7 +18,6 @@ import ProductImageLightbox from "@/components/ProductImageLightbox";
 import EnquiryDialog from "@/components/EnquiryDialog";
 import { addItemToCart, loadCart } from "@/lib/store";
 import {
-  convertUsdCentsToTry,
   formatCurrencyMinor,
   useCurrency,
 } from "@/lib/currency";
@@ -33,20 +35,24 @@ export default function OriginalDetail({
   const artworkMatch = useRoute("/artworks/:slug")[1];
   const settings = useShopSettings();
   const international = useInternationalProducts();
-  const { isTürkiye } = useShippingDestination();
+  const releases = useProductDrops();
+  const { isTürkiye, destination } = useShippingDestination();
   const { locale } = useLocale();
   const { rate, rateDate, loading: currencyLoading } = useCurrency();
   const [basketVersion, setBasketVersion] = useState(0);
   const [purchaseMessage, setPurchaseMessage] = useState("");
   const slug = artworkMatch?.slug || canonicalMatch?.slug || params?.slug;
   const product = settings.originalProducts.find(
-    (item) => (item.slug || item.id) === slug && isPubliclyVisible(item),
+    (item) => (item.slug || item.id) === slug && (isPubliclyVisible(item) || item.releasePreview || ["reserved", "unavailable"].includes(item.status)),
   );
+  const parent = product && linkedOriginal(settings.printProducts, product.id);
+  const drop = parent && (releases.find(parent.id) || (product?.releasePreview ? releases.known(parent.id) : undefined));
+  const preview = Boolean(drop || product?.releasePreview);
   usePageMeta(
     product
       ? `${product.name} | Original Painting | Aeda Art`
       : "Original painting unavailable | Aeda Art",
-    product?.description || "View original paintings by Aeda Art.",
+    (!preview && product?.description) || "View original paintings by Aeda Art.",
   );
   const linked = product?.fourthwallProductId
     ? international.products.find(
@@ -58,7 +64,7 @@ export default function OriginalDetail({
     isSafeFourthwallUrl(product.fourthwallProductUrl, international.shopUrl)
       ? product.fourthwallProductUrl
       : "";
-  const printHref = linked?.externalUrl || fallback;
+  const printHref = parent ? `/shop/prints/${parent.slug || parent.id}` : linked?.externalUrl || fallback;
   const sold = product ? isSoldOut(product) : false;
   useEffect(() => {
     if (product)
@@ -71,7 +77,7 @@ export default function OriginalDetail({
     window.addEventListener("cart:updated", sync);
     return () => window.removeEventListener("cart:updated", sync);
   }, []);
-  if (!product)
+  if (!product || (parent && !parent.offerOriginalArtwork))
     return (
       <section className="section-shell">
         <p className="eyebrow">Original painting</p>
@@ -98,10 +104,16 @@ export default function OriginalDetail({
       highResolutionSrc: src,
       alt: product.altText || product.name,
     }));
+  if (preview) return <section className="section-shell print-story-detail">
+    <div className="print-story-detail__layout">
+      <ProductImageLightbox images={artworkImages} />
+      <article><h1>{product.name}</h1>
+        {drop && parent ? <ProductDropSignup drop={drop} now={releases.now} productId={parent.id} locale={locale} country={destination?.countryCode} /> : <p>Coming soon</p>}
+      </article>
+    </div>
+  </section>;
   const convertedPrice =
-    isTürkiye && rate
-      ? convertUsdCentsToTry(product.priceUsdCents, rate)
-      : null;
+    isTürkiye ? originalTryPrice(product, rate) : null;
   const salePricing =
     convertedPrice == null
       ? null
@@ -112,7 +124,7 @@ export default function OriginalDetail({
     : false;
   void basketVersion;
   const addOriginal = () => {
-    if (!rate || convertedPrice == null) {
+    if (convertedPrice == null) {
       setPurchaseMessage(
         locale === "tr"
           ? "Türkiye fiyatı şu anda kullanılamıyor. Lütfen kısa süre sonra tekrar deneyin."
@@ -127,9 +139,7 @@ export default function OriginalDetail({
         kind: "original",
         title: product.name,
         subtitle: [
-          product.artworkSurface === "canvas"
-            ? "Oil pastel on canvas"
-            : "Oil pastel on paper",
+          product.originalMedium || (!parent ? (product.artworkSurface === "canvas" ? "Oil pastel on canvas" : "Oil pastel on paper") : ""),
           product.dimension,
         ]
           .filter(Boolean)
@@ -137,11 +147,11 @@ export default function OriginalDetail({
         imageUrl: product.imageUrl,
         priceUsdCents: convertedPrice,
         market: "turkiye",
-        canonicalCurrency: "USD",
+        canonicalCurrency: product.priceCurrency === "TRY" ? "TRY" : "USD",
         canonicalPriceMinor: product.priceUsdCents,
         displayCurrency: "TRY",
         convertedUnitPriceMinor: convertedPrice,
-        appliedExchangeRate: Number(rate),
+        appliedExchangeRate: product.priceCurrency === "TRY" ? undefined : Number(rate),
         exchangeRateDate: rateDate || undefined,
         quantity: 1,
         maxQuantity: 1,
@@ -183,6 +193,7 @@ export default function OriginalDetail({
             <p className="eyebrow">
               {sold ? "ORIGINAL · SOLD" : "ORIGINAL · AVAILABLE"}
             </p>
+            {parent && <Link className="button-link" href={`/shop/prints/${parent.slug || parent.id}`}>{locale === "tr" ? "Baskıları incele" : "View Poster & Framed options"}</Link>}
             <h1 className="mt-3 text-5xl">{product.name}</h1>
             <dl className="artwork-metadata">
               {product.year && (
@@ -191,12 +202,10 @@ export default function OriginalDetail({
                   <dd>{product.year}</dd>
                 </>
               )}
-              <dt>Medium</dt>
-              <dd>
-                {product.artworkSurface === "canvas"
-                  ? "Oil pastel on canvas"
-                  : "Oil pastel on paper"}
-              </dd>
+              {(product.originalMedium || !parent) && <>
+                <dt>Medium</dt>
+                <dd>{product.originalMedium || (product.artworkSurface === "canvas" ? "Oil pastel on canvas" : "Oil pastel on paper")}</dd>
+              </>}
               {product.dimension && (
                 <>
                   <dt>Dimensions</dt>
@@ -216,9 +225,9 @@ export default function OriginalDetail({
                 </small>
               )}
             </div>
-            {sold ? (
+            {sold || ["reserved", "unavailable"].includes(product.status) ? (
               <div className="original-fulfillment-state">
-                <strong>SOLD</strong>
+                <strong>{product.status === "reserved" ? "Reserved" : product.status === "unavailable" ? "Unavailable" : "Sold"}</strong>
                 {printHref && (
                   <>
                     <h2>
@@ -280,7 +289,7 @@ export default function OriginalDetail({
                 <button
                   type="button"
                   className="button-primary original-purchase__button"
-                  disabled={currencyLoading || !rate || inBasket}
+                  disabled={convertedPrice == null || inBasket}
                   onClick={addOriginal}
                 >
                   {inBasket
@@ -326,7 +335,7 @@ export default function OriginalDetail({
                       type="button"
                       className="button-primary artwork-enquiry__button"
                     >
-                      Enquire about this artwork <ArrowUpRight />
+                      Enquire about original <ArrowUpRight />
                     </button>
                   }
                 />

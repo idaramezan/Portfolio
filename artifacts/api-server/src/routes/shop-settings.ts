@@ -493,9 +493,9 @@ router.get("/shop-settings", async (request, response) => {
       ...(Array.isArray(product.tshirtOptions?.colors) ? product.tshirtOptions.colors : []).map((color: { imageUrl?: string }) => color.imageUrl),
     ].filter((url): url is string => typeof url === "string" && url.startsWith("https://imgproxy.fourthwall.dev/"));
     const stored = await (await import("../lib/fourthwall-images")).storedFourthwallImages(
-      [...new Set<string>(settings.printProducts.flatMap(imageUrls))],
+      [...new Set<string>([...settings.printProducts, ...settings.originalProducts.filter((original: any) => settings.printProducts.some((print: any) => print.originalArtworkId === original.id))].flatMap(imageUrls))],
     ).catch(() => new Map<string, string>());
-    if (stored.size) settings.printProducts = settings.printProducts.map((product: Record<string, any>) => {
+    const resolveStoredImages = (product: Record<string, any>) => {
       const next = { ...product };
       const resolve = (url: string) => stored.get(url) ?? url;
       for (const key of artworkKeys) {
@@ -506,23 +506,39 @@ router.get("/shop-settings", async (request, response) => {
         next.tshirtOptions = { ...next.tshirtOptions, colors: next.tshirtOptions.colors.map((color: { imageUrl?: string }) =>
           color.imageUrl ? { ...color, imageUrl: resolve(color.imageUrl) } : color) };
       return next;
-    });
+    };
+    if (stored.size) {
+      settings.printProducts = settings.printProducts.map(resolveStoredImages);
+      const linkedIds = new Set(settings.printProducts.map((print: any) => print.originalArtworkId));
+      settings.originalProducts = settings.originalProducts.map((original: any) =>
+        linkedIds.has(original.id) ? resolveStoredImages(original) : original);
+    }
     const admin = isShopSettingsAdmin(request);
     if (!admin) {
       const locked = await lockedProductIds();
+      settings.originalProducts = settings.originalProducts.flatMap((original: any) => {
+        const print = settings.printProducts.find((entry: any) => entry.originalArtworkId === original.id);
+        if (!print) return [original];
+        if (!print.offerOriginalArtwork) return [];
+        if (!locked.has(String(print.id))) return [original];
+        const { id, slug, kind, name, imageUrl, altText, galleryImages, galleryImagesTurkiye, galleryImagesInternational, status } = original;
+        return [{ id, slug, kind, name, imageUrl, altText, galleryImages, galleryImagesTurkiye,
+          galleryImagesInternational, status, available: false, releasePreview: true }];
+      });
+
       settings.printProducts = settings.printProducts.map((product: Record<string, unknown>) => {
         if (!locked.has(String(product.id))) return product;
         const {
           id, slug, kind, category, name, imageUrl, altText, galleryImages,
           galleryImagesTurkiye, galleryImagesInternational, status, available,
           availableInTurkiye, availableInternationally, displayOrder, featured,
-          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt,
+          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt, originalArtworkId, offerOriginalArtwork, showOriginalArtwork,
         } = product;
         return {
           id, slug, kind, category, name, imageUrl, altText, galleryImages,
           galleryImagesTurkiye, galleryImagesInternational, status, available,
           availableInTurkiye, availableInternationally, displayOrder, featured,
-          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt, releasePreview: true,
+          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt, originalArtworkId, offerOriginalArtwork, showOriginalArtwork, releasePreview: true,
         };
       });
     }
@@ -633,6 +649,17 @@ router.put("/admin/shop-settings", requireAdmin, async (request, response) => {
     return response
       .status(400)
       .json({ error: "Valid shop settings are required" });
+  const { printProducts, originalProducts } = request.body.settings;
+  const originalIds = new Set(originalProducts.map((original: any) => original.id));
+  const associations = new Set<string>();
+  for (const print of printProducts) {
+    if (!print.originalArtworkId && !print.offerOriginalArtwork) continue;
+    if (!originalIds.has(print.originalArtworkId) || associations.has(print.originalArtworkId) ||
+        (print.offerOriginalArtwork && (print.category !== "print" || !print.fourthwallProductId))) {
+      return response.status(400).json({ error: "Each linked print must refer to one unique Original artwork record." });
+    }
+    associations.add(print.originalArtworkId);
+  }
   if (!validPublicSocialUrls(request.body.settings))
     return response
       .status(400)

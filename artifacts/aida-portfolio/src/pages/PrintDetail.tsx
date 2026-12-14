@@ -146,6 +146,9 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     setPurchaseError("");
   }, [product?.id, availableSizes]);
   const defaultBack = "/shop?category=prints";
+  const original = product?.offerOriginalArtwork
+    ? settings.originalProducts.find((item) => item.id === product.originalArtworkId)
+    : undefined;
   const preview = Boolean(product && (product.releasePreview || releases.find(product.id)));
   const drop = product && (releases.find(product.id) || (product.releasePreview ? releases.known(product.id) : undefined));
 
@@ -371,6 +374,10 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     : undefined;
   const linkedFormat = localFormats?.find((option) => option.sizeLabel === size?.label) || localFormats?.[0];
   const localMedia = international.products.find((entry) => entry.id === linkedFormat?.fourthwallProductId);
+  const originalOption = original && <Link className="button-link mb-3" href={`/artworks/${original.slug || original.id}`}>
+              {locale === "tr" ? "Orijinal · Tek eser" : "Original · One-of-a-kind artwork"}
+              {["sold", "sold_out"].includes(original.status) ? (locale === "tr" ? " · Satıldı" : " · Sold") : ""}
+            </Link>;
   const fallbackImages = [
     selectedColor?.imageUrl,
     localMedia?.primaryImage?.url,
@@ -429,6 +436,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     ? "AIDA'NIN STÜDYO ÜRÜNÜ"
                     : "AIDA'S STUDIO GOODS"}
             </p>
+            {(isTürkiye || !(internationalAvailable || product.fourthwallVariantGroupEnabled)) && originalOption}
             <h1>{product.name}</h1>
             {isTürkiye && !sold && <p className="mt-3 text-2xl">
               {baseSale.discountAmountMinor > 0 && <Money baseAmountUsdCents={pricing.unitPriceCents + baseSale.discountAmountMinor} canonicalCurrency="TRY" className="mr-3 text-base line-through" />}
@@ -839,6 +847,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   countryCode={destination.countryCode}
                   locale={locale}
                   purchaseLocked={Boolean(drop)}
+                  originalOption={originalOption}
                   onMediaChange={(media) =>
                     setInternationalMedia({ ...media, productId: product.id })
                   }

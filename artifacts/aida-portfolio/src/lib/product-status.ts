@@ -1,5 +1,5 @@
 export type ProductStatus = "draft" | "published" | "sold_out" | "archived";
-export type OriginalStatus = "available" | "sold" | "draft" | "archived";
+export type OriginalStatus = "available" | "sold" | "draft" | "archived" | "reserved" | "unavailable";
 
 type ProductState = {
   status?: string | null;
@@ -43,6 +43,7 @@ export function normalizeOriginalStatus(
     .toLowerCase()
     .replace(/\s+/g, "_");
 
+  if (value === "reserved" || value === "unavailable") return value;
   if (["available", "published", "active"].includes(value)) return "available";
   if (
     [

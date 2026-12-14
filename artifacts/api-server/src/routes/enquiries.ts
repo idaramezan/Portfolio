@@ -73,17 +73,36 @@ router.post("/enquiries", async (req, res) => {
     return res.status(400).json({ error: "Country is required." });
   if (type === "moving_image" && (!clean(req.body?.projectType, 100) || !clean(req.body?.message, 4000)))
     return res.status(400).json({ error: "Project type and project description are required." });
+  const artworkId = clean(req.body?.subjectId, 200);
+  let associatedProductId: string | null = null;
+  if (type === "artwork" && artworkId) {
+    const { rows } = await pool.query(
+      `SELECT print->>'id' AS id, print->>'offerOriginalArtwork' AS enabled,
+        EXISTS (SELECT 1 FROM product_drop_products p JOIN product_drops d ON d.id=p.drop_id
+          WHERE p.product_id=print->>'id' AND (d.status='cancelled' OR (d.status='published' AND d.release_at>now()))) AS locked
+       FROM shop_settings s CROSS JOIN LATERAL jsonb_array_elements(s.payload->'printProducts') print
+       WHERE s.id='primary' AND print->>'originalArtworkId'=$1`, [artworkId],
+    ).catch((error) => {
+      if (error?.code === "42P01") return { rows: [] };
+      throw error;
+    });
+    if (rows[0] && (rows[0].enabled !== "true" || rows[0].locked))
+      return res.status(409).json({ error: "This artwork is not currently open for enquiries." });
+    associatedProductId = rows[0]?.id ?? null;
+  }
   const sequence = await pool.query(
     "SELECT nextval('portfolio_enquiry_number_seq') value",
   );
   const number = `${type === "artwork" ? "ART" : "MOV"}-${String(sequence.rows[0].value).padStart(5, "0")}`;
+  const subjectUrl = clean(req.body?.subjectUrl, 500);
+  const artworkUrl = associatedProductId ? `https://www.aedaart.com/artworks/${encodeURIComponent(artworkId)}?print=${encodeURIComponent(associatedProductId)}` : subjectUrl;
   const values = [
     randomUUID(),
     number,
     type,
     clean(req.body?.subjectId, 200) || null,
     subjectName,
-    clean(req.body?.subjectUrl, 500) || null,
+    artworkUrl || null,
     name,
     email,
     country || null,
@@ -118,12 +137,12 @@ router.post("/enquiries", async (req, res) => {
     ),
   ];
   const subjectId = clean(req.body?.subjectId, 200);
-  const subjectUrl = clean(req.body?.subjectUrl, 500);
+
   const emailText = type === "artwork"
-    ? `Artwork: ${subjectName}\nArtwork ID: ${subjectId || "—"}\nArtwork page: ${subjectUrl || "—"}\n\nFull name: ${name}\nEmail: ${email}\nCountry: ${country}\nNote: ${message || "—"}`
+    ? `Artwork: ${subjectName}\nArtwork ID: ${subjectId || "—"}\nAssociated print ID: ${associatedProductId || "—"}\nArtwork page: ${artworkUrl || "—"}\n\nFull name: ${name}\nEmail: ${email}\nCountry: ${country}\nNote: ${message || "—"}`
     : `${subjectName}\n\nName: ${name}\nEmail: ${email}\nProject type: ${clean(req.body?.projectType, 100)}\nArtist / client: ${clean(req.body?.organisation, 160)}\nDuration: ${clean(req.body?.desiredDuration, 100)}\nDeadline: ${clean(req.body?.deadline, 100)}\nBudget: ${clean(req.body?.budgetRange, 100)}\nReference: ${clean(req.body?.referenceLinks, 2000)}\n\n${message}\n\n${subjectUrl}`;
   const emailHtml = type === "artwork"
-    ? `<h1>Artwork enquiry: ${escapeHtml(subjectName)}</h1><table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0"><strong>Artwork ID</strong></td><td>${escapeHtml(subjectId || "—")}</td></tr><tr><td style="padding:8px 0"><strong>Full name</strong></td><td>${escapeHtml(name)}</td></tr><tr><td style="padding:8px 0"><strong>Email</strong></td><td><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td></tr><tr><td style="padding:8px 0"><strong>Country</strong></td><td>${escapeHtml(country)}</td></tr></table><h2>Note</h2><p style="white-space:pre-wrap">${escapeHtml(message || "—")}</p>${subjectUrl ? `<p>Artwork page: ${escapeHtml(subjectUrl)}</p>` : ""}`
+    ? `<h1>Artwork enquiry: ${escapeHtml(subjectName)}</h1><table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0"><strong>Artwork ID</strong></td><td>${escapeHtml(subjectId || "—")}</td></tr><tr><td style="padding:8px 0"><strong>Full name</strong></td><td>${escapeHtml(name)}</td></tr><tr><td style="padding:8px 0"><strong>Email</strong></td><td><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td></tr><tr><td style="padding:8px 0"><strong>Country</strong></td><td>${escapeHtml(country)}</td></tr></table><h2>Note</h2><p style="white-space:pre-wrap">${escapeHtml(message || "—")}</p>${associatedProductId ? `<p>Associated print ID: ${escapeHtml(associatedProductId)}</p>` : ""}${artworkUrl ? `<p>Artwork page: ${escapeHtml(artworkUrl)}</p>` : ""}`
     : `<h1>${escapeHtml(subjectName)}</h1><table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0"><strong>Name</strong></td><td>${escapeHtml(name)}</td></tr><tr><td style="padding:8px 0"><strong>Email</strong></td><td><a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a></td></tr><tr><td style="padding:8px 0"><strong>Request</strong></td><td>${escapeHtml(clean(req.body?.projectType, 100))}</td></tr><tr><td style="padding:8px 0"><strong>Budget</strong></td><td>${escapeHtml(clean(req.body?.budgetRange, 100))}</td></tr></table><h2>About project</h2><p style="white-space:pre-wrap">${escapeHtml(message)}</p>${subjectUrl ? `<p>Submitted from: ${escapeHtml(subjectUrl)}</p>` : ""}`;
   try {
     await sendEmail({

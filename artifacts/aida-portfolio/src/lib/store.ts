@@ -315,6 +315,10 @@ export interface ProductFourthwallVariant {
 }
 
 export interface ManagedProduct {
+  originalArtworkId?: string;
+  offerOriginalArtwork?: boolean;
+  showOriginalArtwork?: boolean;
+  originalMedium?: string;
   releasePreview?: boolean;
   id: string;
   kind: "print" | "original";
@@ -1249,7 +1253,7 @@ function saveShopSettingsLocally(settings: ShopSettings) {
       const status = normalizeOriginalStatus(product.status, product.available);
       return {
         ...product,
-        priceCurrency: "USD",
+        priceCurrency: product.priceCurrency === "TRY" ? "TRY" : "USD",
         priceMinor: product.priceMinor ?? product.priceUsdCents,
         artworkSurface: normalizeArtworkSurface(product.artworkSurface),
         status,

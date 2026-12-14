@@ -2,7 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   ArrowDown,
   ArrowUp,
@@ -172,6 +172,7 @@ export default function ProductEditor({
     return initialDraft;
   });
   const [dirty, setDirty] = useState(false);
+  const [originalEdits, setOriginalEdits] = useState<Partial<ManagedProduct>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -468,7 +469,7 @@ export default function ProductEditor({
     const final = {
       ...draft,
       ...aceoFields,
-      priceCurrency: kind === "originals" ? "USD" : "TRY",
+      priceCurrency: kind === "originals" && draft.priceCurrency !== "TRY" ? "USD" : "TRY",
       priceMinor: draft.priceUsdCents,
       ...(!isMail ? { imageUrl: uploadedImageUrl } : {}),
       printOptions: normalizedPrintOptions,
@@ -492,9 +493,12 @@ export default function ProductEditor({
           }
         : {}),
     };
+    if (kind === "prints" && final.offerOriginalArtwork && final.category === "print" && final.fourthwallProductId && !final.originalArtworkId) {
+      final.originalArtworkId = crypto.randomUUID();
+    }
     let saved: ManagedProduct | StudioMailPackage;
     try {
-      saved = isNew
+      saved = kind === "prints" && final.originalArtworkId ? final : isNew
         ? productRepository.create(kind, final)
         : productRepository.update(kind, id, final);
       if (isMail && targetStatus === "published") {
@@ -507,7 +511,30 @@ export default function ProductEditor({
         productRepository.replaceSettings(latest);
         setSettings(latest);
       }
-      await saveShopSettingsAndWait(productRepository.getSettings());
+      const latest = productRepository.getSettings();
+      if (kind === "prints" && final.originalArtworkId) {
+        latest.printProducts = isNew ? [...latest.printProducts, final] :
+          latest.printProducts.map((print) => print.id === final.id ? final : print);
+        if (final.offerOriginalArtwork) {
+          const existingOriginal = latest.originalProducts.find((item) => item.id === final.originalArtworkId);
+          const original = {
+            ...(existingOriginal || {
+              id: final.originalArtworkId, kind: "original", name: final.name,
+              description: "", imageUrl: final.imageUrl, galleryImages: final.galleryImages || [], dimension: "",
+              priceCurrency: "TRY", priceMinor: 0, priceUsdCents: 0,
+              available: false, status: "unavailable", maxPerUser: 1,
+              availableInTurkiye: true, availableInternationally: false,
+            } as ManagedProduct),
+            ...originalEdits,
+            imageUrl: originalEdits.imageUrl || existingOriginal?.imageUrl || final.imageUrl,
+          };
+          latest.originalProducts = existingOriginal
+            ? latest.originalProducts.map((item) => item.id === original.id ? original : item)
+            : [...latest.originalProducts, original];
+        }
+      }
+      await saveShopSettingsAndWait(latest);
+      setSettings(latest);
       // Keep the editor in sync with the exact record that was persisted.
       // This also prevents a settings refresh from restoring the pre-edit
       // snapshot after an update.
@@ -1305,6 +1332,64 @@ export default function ProductEditor({
           )}
           </TabsContent>
           <TabsContent value="pricing" forceMount className="space-y-4 data-[state=inactive]:hidden">
+          {kind === "prints" && draft.category === "print" && draft.fourthwallProductId && (
+            <FormSection title="Original Artwork">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={Boolean(draft.offerOriginalArtwork)}
+                  onChange={(event) => update({ offerOriginalArtwork: event.target.checked })} />
+                Offer original artwork
+              </label>
+              {draft.offerOriginalArtwork && <>
+                <label>Artwork record
+                  <select className={field} value={draft.originalArtworkId || ""} onChange={(event) => { setOriginalEdits({}); update({ originalArtworkId: event.target.value || undefined }); }}>
+                    <option value="">Create from this product on save</option>
+                    {settings.originalProducts.filter((original) => !settings.printProducts.some((print) => print.id !== draft.id && print.originalArtworkId === original.id))
+                      .map((original) => <option key={original.id} value={original.id}>{original.name}</option>)}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={Boolean(draft.showOriginalArtwork)}
+                    onChange={(event) => update({ showOriginalArtwork: event.target.checked })} />
+                  Show on Originals page
+                </label>
+                {draft.originalArtworkId && <Link className="button-link" href={`/admin/originals/${draft.originalArtworkId}`}>Edit original price, availability and artwork details</Link>}
+                {(() => {
+                  const original = { ...settings.originalProducts.find((item) => item.id === draft.originalArtworkId), ...originalEdits };
+                  const edit = (changes: Partial<ManagedProduct>) => {
+                    setOriginalEdits((current) => ({ ...current, ...changes }));
+                    update({ offerOriginalArtwork: true });
+                  };
+                  return <>
+                    <label>Original price (TRY)
+                      <input className={field} type="number" min="0" step=".01"
+                        value={original.priceCurrency === "TRY" ? (original.priceMinor ?? 0) / 100 : ""}
+                        onChange={(event) => {
+                          const price = usdToCents(event.target.value);
+                          edit({ priceCurrency: "TRY", priceMinor: price, priceUsdCents: price });
+                        }} />
+                    </label>
+                    <label>Availability
+                      <select className={field} value={["available", "reserved", "sold"].includes(original.status || "") ? original.status : "unavailable"}
+                        onChange={(event) => edit({ status: event.target.value as OriginalStatus, available: event.target.value === "available" })}>
+                        <option value="available">Available</option><option value="reserved">Reserved</option>
+                        <option value="sold">Sold</option><option value="unavailable">Unavailable</option>
+                      </select>
+                    </label>
+                    <label>Actual dimensions<input className={field} value={original.dimension || ""} onChange={(event) => edit({ dimension: event.target.value })} /></label>
+                    <label>Medium<input className={field} value={original.originalMedium || ""} onChange={(event) => edit({ originalMedium: event.target.value })} /></label>
+                    <label>Original description<Textarea value={original.description || ""} onChange={(event) => edit({ description: event.target.value })} /></label>
+                    <label>Artwork image
+                      <select className={field} value={original.imageUrl || ""} onChange={(event) => edit({ imageUrl: event.target.value })}>
+                        <option value="">Use the product image</option>
+                        {[...new Set<string>([original.imageUrl, draft.imageUrl, ...(draft.galleryImages || []), ...(draft.galleryImagesTurkiye || [])].filter(Boolean))].map((url, index) =>
+                          <option key={url} value={url}>Artwork image {index + 1}</option>)}
+                      </select>
+                    </label>
+                  </>;
+                })()}
+              </>}
+            </FormSection>
+          )}
           <FormSection title={kind === "prints" ? "Türkiye pricing" : isMail ? "Price and availability" : "Pricing"}>
             <label>
               {kind === "originals"
@@ -1316,7 +1401,7 @@ export default function ProductEditor({
                     : "Price in TRY"}
               <div className="relative">
                 <span className="absolute left-3 top-3 text-sm">
-                  {kind === "originals" ? "$" : "₺"}
+                  {kind === "originals" && draft.priceCurrency !== "TRY" ? "$" : "₺"}
                 </span>
                 <input
                   inputMode="decimal"
@@ -1331,7 +1416,7 @@ export default function ProductEditor({
                 />
               </div>
               <span className="mt-1 block text-xs text-ink/45">
-                {kind === "originals"
+                {kind === "originals" && draft.priceCurrency !== "TRY"
                   ? "Original prices are stored in USD. The Türkiye shop automatically displays the current TRY equivalent."
                   : draft.category === "print"
                     ? "Enter the smallest base-size price in Turkish lira."
@@ -1400,7 +1485,7 @@ export default function ProductEditor({
           <div className="border border-ink/10 bg-paper p-5">
             <SaleEditor
               regularPriceMinor={draft.priceUsdCents}
-              currency={kind === "originals" ? "USD" : "TRY"}
+              currency={kind === "originals" && draft.priceCurrency !== "TRY" ? "USD" : "TRY"}
               sale={draft.sale}
               onChange={(sale) => update({ sale })}
             />
@@ -2047,6 +2132,10 @@ export default function ProductEditor({
           )}
           {kind === "originals" && !isMail && (
             <FormSection title="Sales channels">
+              {settings.printProducts.some((print) => print.originalArtworkId === draft.id) && <>
+                <label>Price currency<select className={field} value={draft.priceCurrency || "USD"} onChange={(event) => update({ priceCurrency: event.target.value as "TRY" | "USD" })}><option value="TRY">TRY</option><option value="USD">USD (existing originals)</option></select></label>
+                <label>Original medium<input className={field} value={draft.originalMedium || ""} onChange={(event) => update({ originalMedium: event.target.value })} /></label>
+              </>}
               <label className="flex min-h-11 items-center gap-3">
                 <input
                   type="checkbox"
@@ -2138,6 +2227,8 @@ export default function ProductEditor({
                 <>
                   <option value="available">Available</option>
                   <option value="sold">Sold</option>
+                  <option value="reserved">Reserved</option>
+                  <option value="unavailable">Unavailable</option>
                   <option value="draft">Draft</option>
                   <option value="archived">Archived</option>
                 </>
@@ -2189,6 +2280,8 @@ export default function ProductEditor({
               <span className="mt-2 block text-xs leading-relaxed text-ink/50">
                 {
                   {
+                    reserved: "Reserved and unavailable for purchase.",
+                    unavailable: "Unavailable for purchase.",
                     available: "Visible in the shop and available to order.",
                     sold: "Visible in the shop with ordering disabled.",
                     draft: "Visible only in admin.",

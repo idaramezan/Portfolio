@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MobilePurchaseBar from "@/components/MobilePurchaseBar";
 import { Check, Minus, Plus } from "lucide-react";
@@ -83,10 +84,12 @@ export default function InternationalFormatSelector({
   countryCode,
   locale,
   onMediaChange,
+  originalOption,
   purchaseLocked = false,
   maxQuantity = 99,
 }: {
   product: ManagedProduct;
+  originalOption?: ReactNode;
   catalogue: InternationalProduct[];
   shopUrl: string | null;
   countryCode: string;
@@ -270,6 +273,7 @@ export default function InternationalFormatSelector({
             );
           })}
         </div>
+        {originalOption}
       </fieldset>
       {showSizes && <fieldset className="international-formats__sizes">
         <legend>{text.size}</legend>

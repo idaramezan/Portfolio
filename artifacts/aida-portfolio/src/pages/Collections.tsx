@@ -1,3 +1,4 @@
+import { linkedOriginal, originalTryPrice } from "@/lib/linked-original";
 import { useShopSettings } from "@/hooks/use-shop-settings";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { isPubliclyVisible, isSoldOut } from "@/lib/product-status";
@@ -8,7 +9,6 @@ import { useShippingDestination } from "@/lib/shipping-destination";
 import { useServerNow } from "@/hooks/use-server-now";
 import { calculateProductSale } from "@/lib/product-sale";
 import {
-  convertUsdCentsToTry,
   formatCurrencyMinor,
   useCurrency,
 } from "@/lib/currency";
@@ -19,7 +19,11 @@ export function PaintingsIndex({ embeddedAsHomepage = false }: { embeddedAsHomep
   const { rate } = useCurrency();
   const now = useServerNow();
   const originals = [...settings.originalProducts]
-    .filter((item) => isPubliclyVisible(item) && !isSoldOut(item))
+    .filter((item) => {
+      const parent = linkedOriginal(settings.printProducts, item.id);
+      return (!parent || (parent.offerOriginalArtwork && parent.showOriginalArtwork)) &&
+        (item.releasePreview || (isPubliclyVisible(item) && !isSoldOut(item)));
+    })
     .sort(compareProductDisplayOrder);
 
   usePageMeta(
@@ -39,9 +43,7 @@ export function PaintingsIndex({ embeddedAsHomepage = false }: { embeddedAsHomep
       >
         {originals.map((artwork, index) => {
           const href = `/artworks/${artwork.slug || artwork.id}`;
-          const convertedPrice = rate
-            ? convertUsdCentsToTry(artwork.priceUsdCents, rate)
-            : null;
+          const convertedPrice = artwork.releasePreview ? null : originalTryPrice(artwork, rate);
           const pricing =
             convertedPrice == null
               ? null
@@ -58,7 +60,7 @@ export function PaintingsIndex({ embeddedAsHomepage = false }: { embeddedAsHomep
                 />
               </Link>
               <div className="originals-editorial-item__details">
-                {isTürkiye && (
+                {isTürkiye && pricing && (
                   <span
                     className={`original-discount-badge ${discounted ? "original-discount-badge--active" : "original-discount-badge--standard"}`}
                   >
@@ -71,6 +73,7 @@ export function PaintingsIndex({ embeddedAsHomepage = false }: { embeddedAsHomep
                   {artwork.name}
                   {artwork.year ? `, ${artwork.year}` : ""}
                 </h2>
+                {artwork.releasePreview && <p>Coming soon</p>}
                 {artwork.dimension && <p>{artwork.dimension}</p>}
                 {artwork.artworkSurface && (
                   <p>{artwork.artworkSurface.toUpperCase()}</p>

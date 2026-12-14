@@ -328,6 +328,13 @@ async function calculate(body: any) {
         ? { id: "custom-palette", name: "Custom Watercolor Palette", status: "published", available: true, priceMinor: settings.paletteSettings.priceMinor, imageUrl: settings.paletteSettings.coverImage }
         : null
       : catalog?.find((x: any) => x.id === input.productId);
+    const parentPrint = kind === "original" && product
+      ? settings.printProducts?.find((print: any) => print.originalArtworkId === product.id)
+      : undefined;
+    if (parentPrint && (!parentPrint.offerOriginalArtwork || market !== "turkiye" || releaseLocks.has(String(parentPrint.id))))
+      throw new Error(releaseLockedMessage);
+    if (kind === "original" && ["reserved", "unavailable"].includes(product?.status))
+      throw new Error("This artwork is no longer available.");
     if (kind === "print" && product && releaseLocks.has(String(product.id)))
       throw new Error(releaseLockedMessage);
     if (
@@ -398,11 +405,12 @@ async function calculate(body: any) {
     if (kind === "print" && product.availableInTurkiye === false)
       throw new Error("A print is not available in Türkiye.");
     let unit = Number(product.priceMinor ?? product.priceUsdCents);
-    if (kind === "original" && market === "turkiye") {
+    if (kind === "original" && market === "turkiye" && product.priceCurrency !== "TRY") {
       if (!fx?.rate)
         throw new Error("The TRY exchange rate is temporarily unavailable.");
       unit = Math.round(Number(product.priceUsdCents) * fx.rate);
     }
+    if (kind === "original" && (!Number.isSafeInteger(unit) || unit <= 0)) throw new Error("This original has no valid price.");
     const salePricing = productSale(unit, kind === "custom-palette" ? settings.paletteSettings.sale : product.sale);
     unit = salePricing.finalPriceMinor;
     if (
@@ -653,6 +661,14 @@ publicRouter.post(
       const releaseIds = new Set(activeReleases.rows.map((entry) => entry.product_id));
       if (quote.items.some((item) => item.kind === "print" && releaseIds.has(item.productId)))
         throw new Error(releaseLockedMessage);
+      for (const item of quote.items.filter((entry) => entry.kind === "original")) {
+        const original = lockedSettings?.originalProducts?.find((entry: any) => entry.id === item.productId);
+        const parent = lockedSettings?.printProducts?.find((entry: any) => entry.originalArtworkId === item.productId);
+        if (!original || !["available", "published", "active"].includes(original.status) || original.available === false)
+          throw new Error("This original is no longer available.");
+        if (parent && (!parent.offerOriginalArtwork || quote.market !== "turkiye" || releaseIds.has(String(parent.id))))
+          throw new Error(releaseLockedMessage);
+      }
       for (const item of quote.items.filter((entry) => entry.kind === "aceo")) {
         const product = lockedSettings?.printProducts?.find(
           (entry: any) => entry.id === item.productId,
