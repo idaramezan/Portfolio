@@ -1,7 +1,7 @@
 export function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex border px-2 py-1 text-[11px] font-bold uppercase tracking-wider ${["published", "available", "connected"].includes(status) ? "border-green/30 bg-green/10" : ["sold_out", "sold"].includes(status) ? "border-coral/30 bg-coral/10 text-coral" : "border-ink/15 bg-ink/5"}`}
+      className={`inline-flex whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium capitalize ${["published", "available", "connected"].includes(status) ? "border-green/30 bg-green/10" : ["sold_out", "sold"].includes(status) ? "border-coral/30 bg-coral/10 text-coral" : "border-ink/15 bg-ink/5"}`}
     >
       {status.replaceAll("_", " ")}
     </span>

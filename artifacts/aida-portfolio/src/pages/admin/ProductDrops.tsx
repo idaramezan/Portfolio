@@ -1,3 +1,4 @@
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -119,7 +120,7 @@ export default function ProductDrops({ allInterests = false }: { allInterests?: 
             <label className="flex items-center gap-2 py-2" key={product.id}><input type="checkbox" checked={draft.product_ids.includes(product.id)} onChange={(event) => setDraft({
               ...draft,
               product_ids: event.target.checked ? [...draft.product_ids, product.id] : draft.product_ids.filter((id) => id !== product.id),
-            })} /> {product.name}</label>,
+            })} /> <AdminThumbnail compact src={product.imageUrl} /><span className="min-w-0 truncate" title={product.name}>{product.name}</span></label>,
           )}
           </div>
         </fieldset>

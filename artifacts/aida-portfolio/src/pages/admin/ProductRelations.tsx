@@ -1,3 +1,4 @@
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { GripVertical } from "lucide-react";
@@ -79,7 +80,7 @@ export default function ProductRelations() {
   };
   const card = (product: InternationalProduct | undefined, title: string, format?: string) => (
     <div className="flex min-w-0 items-center gap-2">
-      {product?.primaryImage && <img className="h-12 w-12 shrink-0 rounded object-cover" src={product.primaryImage.url} alt="" loading="lazy" />}
+      <AdminThumbnail compact src={product?.primaryImage?.url} />
       <span className="min-w-0 break-words"><strong className="block text-sm">{product?.name || title}</strong>
         <small>{format || "Unclassified"}{product ? ` · ${product.price.formatted}` : ""}</small></span>
     </div>

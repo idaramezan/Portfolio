@@ -157,3 +157,41 @@
   letter-spacing: normal;
   text-transform: none;
 }
+
+/* The wrapper owns the dimensions so intrinsic image sizes cannot widen a table cell. */
+.admin-page .admin-thumbnail {
+  --thumbnail-size: 48px;
+  display: inline-block;
+  flex: 0 0 var(--thumbnail-size);
+  width: var(--thumbnail-size);
+  height: var(--thumbnail-size);
+  max-width: 56px;
+  max-height: 56px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: hsl(var(--muted));
+}
+
+.admin-page .admin-thumbnail[data-compact] {
+  --thumbnail-size: 40px;
+}
+
+.admin-page .admin-thumbnail > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.admin-page .admin-listing-table {
+  table-layout: fixed;
+}
+
+.admin-page .admin-listing-table th,
+.admin-page .admin-listing-table td {
+  padding: 8px 10px;
+}

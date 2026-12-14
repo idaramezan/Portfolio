@@ -1,3 +1,4 @@
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -110,7 +111,12 @@ export default function FourthwallCatalog() {
     <div id="fourthwall-results">
       <p role="status" className="mb-2 text-sm">{busy ? "Saving…" : message || (catalog.loading ? "Loading Fourthwall catalog…" : catalog.error ? "Fourthwall catalog unavailable." : "")}</p>
       {catalog.loading ? <Skeleton className="h-32 w-full" /> : <div className="overflow-hidden rounded-lg border">
-        <Table className="min-w-[840px]">
+        <Table className="admin-listing-table" style={{ minWidth: 960 }}>
+          <colgroup>
+            <col style={{ width: 36 }} /><col /><col style={{ width: 134 }} />
+            <col style={{ width: 116 }} /><col style={{ width: 126 }} />
+            <col style={{ width: 112 }} /><col style={{ width: 116 }} /><col style={{ width: 104 }} />
+          </colgroup>
           <TableHeader><TableRow>
             <TableHead><input type="checkbox" aria-label="Select all visible products" disabled={!visible.length || busy}
               checked={visible.length > 0 && visible.every((item) => selected.includes(item.id))}
@@ -132,10 +138,10 @@ export default function FourthwallCatalog() {
               return <TableRow key={source.id}>
                 <TableCell><input type="checkbox" aria-label={`Select ${source.name}`} checked={selected.includes(source.id)} onChange={(event) =>
                   setSelected((previous) => event.target.checked ? [...previous, source.id] : previous.filter((id) => id !== source.id))} /></TableCell>
-                <TableCell><div className="flex items-center gap-3 whitespace-normal">
-                  {source.primaryImage && <img className="size-10 shrink-0 rounded object-cover" src={source.primaryImage.url} alt="" loading="lazy" />}
-                  <div><strong>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong>
-                  <p className="text-xs text-muted-foreground">{source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"}</p></div>
+                <TableCell><div className="flex min-w-0 items-center gap-3">
+                  <AdminThumbnail src={source.primaryImage?.url} />
+                  <div className="min-w-0"><strong className="block truncate" title={fourthwallAdminLabel(source, settings.fourthwallClassifications)}>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong>
+                  <p className="truncate text-xs text-muted-foreground">{source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"}</p></div>
                 </div></TableCell>
                 <TableCell>
           <select aria-label={`Fourthwall type for ${source.name}`} disabled={busy}

@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -199,15 +201,12 @@ export default function Catalog({
     <AdminLayout
       title={kind === "prints" ? "Prints & Goods" : "Originals"}
       actions={
-        <Link
-          href={`/admin/${kind}/new`}
-          className="button-primary"
-        >
-          Add new
-        </Link>
+        <Button asChild size="sm">
+          <Link href={`/admin/${kind}/new`}>Add new</Link>
+        </Button>
       }
     >
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {kind === "prints" && (
           <label className="text-sm font-semibold">
             Category
@@ -225,14 +224,14 @@ export default function Catalog({
             </select>
           </label>
         )}
-        <label className="relative flex-1">
+        <label className="relative w-full sm:min-w-48 sm:flex-1">
           <span className="sr-only">Search catalog</span>
-          <Search className="absolute left-3 top-3" size={18} />
-          <input
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+          <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products…"
-            className="h-11 w-full border border-ink/15 bg-paper pl-10 pr-3"
+            style={{ paddingInlineStart: 36 }}
           />
         </label>
         <select
@@ -308,7 +307,11 @@ export default function Catalog({
       <p className="mb-2 text-xs text-muted-foreground">{rows.length} {kind === "originals" ? "artworks" : "listings"}</p>
       {rows.length ? (
         <div className="rounded-lg border bg-card">
-          <Table className="min-w-[660px]">
+          <Table className="admin-listing-table" style={{ minWidth: 560 }}>
+          <colgroup>
+            <col style={{ width: 36 }} /><col /><col style={{ width: 110 }} />
+            <col style={{ width: 96 }} /><col style={{ width: kind === "prints" ? 150 : 88 }} />
+          </colgroup>
           <TableHeader><TableRow><TableHead>
             <input
               type="checkbox"
@@ -331,7 +334,7 @@ export default function Catalog({
             />
           </TableHead><TableHead>Product</TableHead><TableHead>Status</TableHead>
           <TableHead>{kind === "originals" ? "USD price" : "TRY price"}</TableHead>
-          <TableHead>Availability</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+          <TableHead>Actions</TableHead></TableRow></TableHeader>
           <TableBody>
           {rows.map((x) => {
             const title = x.title || x.name;
@@ -352,19 +355,11 @@ export default function Catalog({
                   aria-label={`Select ${title}`}
                 />
                 </TableCell>
-                <TableCell><div className="flex min-w-36 items-center gap-3">
-                {x.coverImage || x.imageUrl ? (
-                  <img
-                    src={x.coverImage || x.imageUrl}
-                    alt=""
-                    className="size-14 shrink-0 rounded object-cover" loading="lazy"
-                  />
-                ) : (
-                  <div className="size-14 shrink-0 rounded bg-muted" />
-                )}
-                <div>
-                  <h2 className="font-semibold">{title}</h2>
-                  <p className="text-xs text-ink/45">
+                <TableCell><div className="flex min-w-0 items-center gap-3">
+                <AdminThumbnail src={x.coverImage || x.imageUrl} />
+                <div className="min-w-0">
+                  <h2 className="truncate font-semibold" title={title}>{title}</h2>
+                  <p className="truncate text-xs text-muted-foreground">
                     {kind === "prints"
                         ? x.category === "aceo"
                           ? `ACEO · ${x.inventory > 0 ? "1 available" : "SOLD"}`
@@ -373,15 +368,16 @@ export default function Catalog({
                   </p>
                 </div>
                 </div></TableCell>
-                <TableCell><StatusBadge status={state} /></TableCell>
+                <TableCell>
+                  <StatusBadge status={state} />
+                  {x.available !== ["available", "published"].includes(state) &&
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{x.available ? "Available" : "Unavailable"}</span>}
+                </TableCell>
                 <TableCell className="whitespace-nowrap font-semibold">
                   {formatCurrencyMinor(
                     x.priceUsdCents,
                     kind === "originals" ? "USD" : "TRY",
                   )}
-                </TableCell>
-                <TableCell>
-                  {x.available ? "Available" : "Unavailable"}
                 </TableCell>
                 <TableCell><div className="flex items-center gap-1">
                   {kind === "prints" && (

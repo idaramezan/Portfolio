@@ -1,3 +1,4 @@
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -72,7 +73,7 @@ export default function ProductDropInterests({ interests, products }: {
       {demand.map(({ product, count }) => {
         const percent = collectors.size ? Math.round(count * 100 / collectors.size) : 0;
         return <li className="flex items-center gap-3" key={product.id}>
-          {product.imageUrl && <img className="h-10 w-10 object-cover" src={product.imageUrl} alt="" loading="lazy" />}
+          <AdminThumbnail compact src={product.imageUrl} />
           <div className="flex-1"><p>{product.name} · {count} ({percent}%)</p>
             <progress className="w-full accent-green" max={100} value={percent} aria-label={`${product.name}: ${percent}% of collectors`} /></div>
         </li>;
@@ -102,8 +103,10 @@ export default function ProductDropInterests({ interests, products }: {
       <TableHeader><TableRow>{headers.map((header) => <TableHead className="p-2" key={header}>{header}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{!visible.length && <TableRow><TableCell colSpan={headers.length}>No matching registrations.</TableCell></TableRow>}{visible.map((entry) => <TableRow className="border-t" key={JSON.stringify([entry.drop_id, entry.email, entry.product_id])}>
         {columns.map((key) => <TableCell className="p-2" key={key}>
-          {key === "product_title" && entry.image_url && <img src={entry.image_url} alt="" loading="lazy" className="mr-2 inline-block h-8 w-8 object-cover" />}
-          {key === "subscribed_at" ? new Date(entry.subscribed_at).toLocaleString() : value(entry, key) || "—"}
+          {key === "product_title" ? <div className="flex w-52 items-center gap-2">
+            <AdminThumbnail src={entry.image_url} />
+            <span className="truncate font-medium" title={value(entry, key)}>{value(entry, key)}</span>
+          </div> : key === "subscribed_at" ? new Date(entry.subscribed_at).toLocaleString() : value(entry, key) || "—"}
         </TableCell>)}
       </TableRow>)}</TableBody>
     </Table></div>

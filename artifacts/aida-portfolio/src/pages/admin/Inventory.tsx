@@ -1,3 +1,4 @@
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,7 @@ export default function Inventory() {
           {rows.map((x) => <TableRow key={x.id}>
             <TableCell>
             <div className="flex items-center gap-3">
-              <img src={x.imageUrl} alt="" className="h-12 w-12 object-cover" />
+              <AdminThumbnail src={x.imageUrl} />
               <div>
                 <strong>{x.name}</strong>
                 <p className="text-xs text-ink/45">Original · one of one</p>
