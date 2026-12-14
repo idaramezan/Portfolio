@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { ADMIN_PASSWORD_SESSION_KEY } from "@/pages/Admin";
@@ -296,9 +297,9 @@ export default function FeaturedStudioLetter() {
             {message}
           </p>
         )}
-        <button disabled={saving} className="button-primary">
+        <Button disabled={saving} className="button-primary">
           {saving ? "Saving…" : "Save featured letter"}
-        </button>
+        </Button>
       </form>
     </AdminLayout>
   );

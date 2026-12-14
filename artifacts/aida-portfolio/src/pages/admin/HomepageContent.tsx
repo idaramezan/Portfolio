@@ -1,3 +1,5 @@
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -65,9 +67,9 @@ export default function HomepageContentAdmin() {
     <AdminLayout
       title="Homepage"
       actions={
-        <button className="button-primary" onClick={save} disabled={saving}>
+        <Button className="button-primary" onClick={save} disabled={saving}>
           {saving ? "Saving…" : "Save changes"}
-        </button>
+        </Button>
       }
     >
       {saveMessage && (
@@ -425,7 +427,7 @@ function Text({
     <label>
       {label}
       {area ? (
-        <textarea
+        <Textarea
           className={field}
           rows={4}
           value={value}

@@ -1,5 +1,11 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { useInternationalProducts } from "@/hooks/use-international";
 import { useShopSettings } from "@/hooks/use-shop-settings";
@@ -11,6 +17,8 @@ export default function FourthwallCatalog() {
   const settings = useShopSettings();
   const [publishedOnly, setPublishedOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [format, setFormat] = useState("");
+  const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -60,30 +68,73 @@ export default function FourthwallCatalog() {
       setMessage(error instanceof Error ? error.message : "Catalog update failed.");
     } finally { setBusy(false); }
   };
-  return <AdminLayout title="Print Catalog">
-    <div className="flex flex-wrap gap-4">
-      <button aria-pressed={!publishedOnly} onClick={() => setPublishedOnly(false)}>Fourthwall Catalog</button>
-      <button aria-pressed={publishedOnly} onClick={() => setPublishedOnly(true)}>Published Products</button>
-      <Link href="/admin/product-drops">Product Drops</Link>
-      <Link href="/admin/product-relations">Product Relations</Link>
-      <Link href="/admin/prints">Manage local catalog</Link>
+  const visible = catalog.products.filter((source) => {
+    const listing = linked(settings.printProducts, source.id);
+    const publication = listing?.status || "unlinked";
+    const sourceFormat = settings.fourthwallClassifications?.[source.id] || "unclassified";
+    return fourthwallAdminLabel(source, settings.fourthwallClassifications).toLowerCase().includes(query.trim().toLowerCase()) &&
+      (!format || sourceFormat === format) &&
+      (publishedOnly ? publication === "published" : !status || publication === status);
+  });
+
+  return <AdminLayout title="Print Catalog" actions={
+    <Button asChild variant="outline" size="sm"><Link href="/admin/prints">Local listings</Link></Button>
+  }>
+    <Tabs value={publishedOnly ? "published" : "catalog"} onValueChange={(value) => setPublishedOnly(value === "published")}>
+      <TabsList>
+        <TabsTrigger value="catalog" aria-controls="fourthwall-results">Fourthwall Catalog</TabsTrigger>
+        <TabsTrigger value="published" aria-controls="fourthwall-results">Published Products</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    <div className="my-4 flex flex-wrap items-center gap-2">
+      <Input className="w-full sm:w-64" aria-label="Search products" placeholder="Search products" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <select aria-label="Filter by product type" value={format} onChange={(event) => setFormat(event.target.value)}>
+        <option value="">All types</option>
+        <option value="unclassified">Unclassified</option>
+        {fourthwallTypes.map((type) => <option key={type}>{type}</option>)}
+      </select>
+      {!publishedOnly && <select aria-label="Filter by publication status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">All statuses</option>
+        <option value="published">Published</option>
+        <option value="draft">Draft</option>
+        <option value="sold_out">Sold out</option>
+        <option value="unlinked">Not linked</option>
+      </select>}
     </div>
-    <label className="my-4 block">Search products <input className="border p-2" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-    <div className="flex flex-wrap gap-3">
-      <button className="button-primary" disabled={busy || !selected.length} onClick={() => void save(true)}>Publish / save selected</button>
-      <button className="button-link" disabled={busy || !selected.length} onClick={() => void save(false)}>Unpublish selected</button>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Button size="sm" disabled={busy || !selected.length} onClick={() => void save(true)}>Publish / save selected</Button>
+      <Button size="sm" variant="outline" disabled={busy || !selected.length} onClick={() => void save(false)}>Unpublish selected</Button>
+      <span className="text-xs text-muted-foreground">{selected.length} selected</span>
+      {selected.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSelected([])}>Clear selection</Button>}
     </div>
-    <p role="status">{message || (catalog.loading ? "Loading Fourthwall catalog…" : catalog.error ? "Fourthwall catalog unavailable." : "")}</p>
-    <ul className="mt-4 divide-y">
-      {catalog.products.filter((source) => fourthwallAdminLabel(source, settings.fourthwallClassifications).toLowerCase().includes(query.trim().toLowerCase()) &&
-        (!publishedOnly || linked(settings.printProducts, source.id)?.status === "published")).map((source) => {
-        const listing = linked(settings.printProducts, source.id);
-        return <li className="flex flex-wrap items-center gap-4 py-3" key={source.id}>
-          <input type="checkbox" aria-label={`Select ${source.name}`} checked={selected.includes(source.id)} onChange={(event) =>
-            setSelected((previous) => event.target.checked ? [...previous, source.id] : previous.filter((id) => id !== source.id))} />
-          {source.primaryImage && <img className="h-16 w-16 object-cover" src={source.primaryImage.url} alt="" loading="lazy" />}
-          <div><strong>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong><p>{source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"} · {listing?.status || "Not published"}</p></div>
-          <label>Fourthwall type <select className="border p-1" disabled={busy}
+    <div id="fourthwall-results">
+      <p role="status" className="mb-2 text-sm">{busy ? "Saving…" : message || (catalog.loading ? "Loading Fourthwall catalog…" : catalog.error ? "Fourthwall catalog unavailable." : "")}</p>
+      {catalog.loading ? <Skeleton className="h-32 w-full" /> : <div className="overflow-hidden rounded-lg border">
+        <Table className="min-w-[840px]">
+          <TableHeader><TableRow>
+            <TableHead><span className="sr-only">Select</span></TableHead>
+            <TableHead>Product</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Fourthwall price</TableHead>
+            <TableHead>Türkiye price (TRY)</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Relationship</TableHead>
+            <TableHead><span className="sr-only">Actions</span></TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {visible.length === 0 && <TableRow><TableCell colSpan={8}>No products found.</TableCell></TableRow>}
+            {visible.map((source) => {
+              const listing = linked(settings.printProducts, source.id);
+              return <TableRow key={source.id}>
+                <TableCell><input type="checkbox" aria-label={`Select ${source.name}`} checked={selected.includes(source.id)} onChange={(event) =>
+                  setSelected((previous) => event.target.checked ? [...previous, source.id] : previous.filter((id) => id !== source.id))} /></TableCell>
+                <TableCell><div className="flex items-center gap-3 whitespace-normal">
+                  {source.primaryImage && <img className="size-10 shrink-0 rounded object-cover" src={source.primaryImage.url} alt="" loading="lazy" />}
+                  <div><strong>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong>
+                  <p className="text-xs text-muted-foreground">{source.available ? "Available on Fourthwall" : "Unavailable on Fourthwall"}</p></div>
+                </div></TableCell>
+                <TableCell>
+          <select aria-label={`Fourthwall type for ${source.name}`} disabled={busy}
             value={settings.fourthwallClassifications?.[source.id] || ""}
             onChange={async (event) => {
               const type = event.target.value as FourthwallAdminType;
@@ -98,13 +149,22 @@ export default function FourthwallCatalog() {
             }}>
             <option value="" disabled>Unclassified</option>
             {fourthwallTypes.map((type) => <option key={type}>{type}</option>)}
-          </select></label>
-          <label>Türkiye price (TRY) <input className="w-28 border p-1" type="number" min=".01" step=".01"
-            value={prices[source.id] ?? (listing ? String((listing.priceMinor ?? listing.priceUsdCents) / 100) : "")}
-            onChange={(event) => setPrices((previous) => ({ ...previous, [source.id]: event.target.value }))} /></label>
-          {listing && <Link className="button-link" href={`/admin/prints/${listing.id}`}>Local options &amp; discounts</Link>}
-        </li>;
-      })}
-    </ul>
+          </select>
+                </TableCell>
+                <TableCell>{source.price.formatted}</TableCell>
+                <TableCell><Input aria-label={`Türkiye price for ${source.name}`} className="w-24" type="number" min=".01" step=".01"
+                  value={prices[source.id] ?? (listing ? String((listing.priceMinor ?? listing.priceUsdCents) / 100) : "")}
+                  onChange={(event) => setPrices((previous) => ({ ...previous, [source.id]: event.target.value }))} /></TableCell>
+                <TableCell><Badge variant={listing?.status === "published" ? "default" : "secondary"}>
+                  {listing?.status === "sold_out" ? "Sold out" : listing?.status === "published" ? "Published" : listing?.status === "draft" ? "Draft" : "Not published"}
+                </Badge></TableCell>
+                <TableCell>{listing?.fourthwallVariants?.some((variant) => variant.enabled && variant.fourthwallProductId !== listing.fourthwallProductId) ? "Connected" : "Not connected"}</TableCell>
+                <TableCell>{listing && <Button asChild size="sm" variant="outline"><Link href={`/admin/prints/${listing.id}`}>Edit listing</Link></Button>}</TableCell>
+              </TableRow>;
+            })}
+          </TableBody>
+        </Table>
+      </div>}
+    </div>
   </AdminLayout>;
 }

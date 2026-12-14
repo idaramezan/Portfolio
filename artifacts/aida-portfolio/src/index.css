@@ -30,34 +30,6 @@
   font-family: var(--font-sans) !important;
 }
 
-/* Admin shell uses explicit breakpoints so its navigation cannot be lost to
-   utility-order changes during Tailwind builds. */
-.admin-sidebar {
-  display: none;
-}
-
-.admin-menu-button {
-  display: flex;
-}
-
-.admin-content {
-  padding-left: 0;
-}
-
-@media (min-width: 1024px) {
-  .admin-sidebar {
-    display: flex;
-  }
-
-  .admin-menu-button {
-    display: none;
-  }
-
-  .admin-content {
-    padding-left: 16rem;
-  }
-}
-
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

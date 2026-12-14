@@ -1,3 +1,5 @@
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
@@ -64,9 +66,9 @@ export default function SettingsPage({
       title={title}
       actions={
         !["currency", "fourthwall"].includes(section) ? (
-          <button onClick={save} className="button-primary">
+          <Button onClick={save} className="button-primary">
             Save settings
-          </button>
+          </Button>
         ) : undefined
       }
     >
@@ -154,7 +156,7 @@ export default function SettingsPage({
             </label>
             <label>
               Shipping note
-              <textarea
+              <Textarea
                 value={settings.whatsapp.shippingNote}
                 onChange={(e) =>
                   setSettings((x) => ({
@@ -222,7 +224,7 @@ export default function SettingsPage({
             </div>
           </label>
           <div className="mt-5 flex flex-wrap gap-3">
-            <button
+            <Button
               type="button"
               className="button-primary"
               onClick={async () => {
@@ -245,7 +247,7 @@ export default function SettingsPage({
                 }).catch(() => null);
                 if (response?.ok) setStatus(await response.json());
               }}
-            >Save manual rate</button>
+            >Save manual rate</Button>
             {status?.isManual && <button
               type="button"
               className="button-secondary"
@@ -328,7 +330,7 @@ export default function SettingsPage({
             </label>
             <label>
               Short description
-              <textarea
+              <Textarea
                 value={settings.siteLinks.linkHubDescription}
                 onChange={(e) =>
                   setSettings((x) => ({

@@ -1,15 +1,13 @@
-import { useState } from "react";
+
 import { Link, useLocation } from "wouter";
 import {
   Boxes,
-  ChevronRight,
   CircleDollarSign,
   ExternalLink,
   Gauge,
   Globe2,
   Images,
   Instagram,
-  Menu,
   Mails,
   CalendarDays,
   ChartNoAxesCombined,
@@ -22,15 +20,20 @@ import {
   Sparkles,
   Ticket,
   Users,
-  X,
 } from "lucide-react";
-import { PaperTag, StudioWordmark } from "@/components/ui/playful-studio";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import "./admin-theme.css";
 
 const groups = [
   ["Shop", [
     ["/admin/originals", "Original Artworks", PanelsTopLeft],
     ["/admin/print-catalog", "Print Catalog", Images],
+    ["/admin/prints", "Local Print Listings", PackageOpen],
+    ["/admin/product-relations", "Product Relations", ChartNoAxesCombined],
     ["/admin/product-drops", "Product Drops", CalendarDays],
+    ["/admin/product-drops/interests", "Subscribers & Interests", Users],
     ["/admin/orders", "Orders", ShoppingBag],
     ["/admin/inventory", "Inventory", Boxes],
     ["/admin/discount-codes", "Discount Codes", Ticket],
@@ -47,12 +50,68 @@ const groups = [
     ["/admin/moving-image", "Animation", Film],
     ["/admin/media", "Media Library", Images],
     ["/admin/settings/links", "Social & Link Hub", Instagram],
+    ["/admin/settings/site", "Site Settings", Settings],
+  ]],
+  ["Integrations", [
     ["/admin/settings/fourthwall", "Fourthwall", Globe2],
     ["/admin/settings/whatsapp", "WhatsApp", MessageCircle],
     ["/admin/settings/currency", "Currency", CircleDollarSign],
-    ["/admin/settings/site", "Site Settings", Settings],
   ]],
 ] as const;
+
+const items = groups.flatMap(([, entries]) => [...entries]);
+
+function AdminNavigation({ active }: { active?: string }) {
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="border-b">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="AEDA ART admin">
+              <Link href="/admin" onClick={() => setOpenMobile(false)}>
+                <Gauge aria-hidden />
+                <span className="font-semibold">AEDA ART Admin</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent role="navigation" aria-label="Admin navigation">
+        {groups.map(([label, links]) => (
+          <SidebarGroup key={label}>
+            <SidebarGroupLabel>{label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {links.map(([href, label, Icon]) => (
+                  <SidebarMenuItem key={href}>
+                    <SidebarMenuButton asChild isActive={active === href} tooltip={label}>
+                      <Link href={href} aria-current={active === href ? "page" : undefined} onClick={() => setOpenMobile(false)}>
+                        <Icon aria-hidden />
+                        <span>{label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+      <SidebarFooter className="border-t">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="View storefront">
+              <a href="/"><ExternalLink aria-hidden /><span>View storefront</span></a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}
 
 export default function AdminLayout({
   title,
@@ -64,113 +123,40 @@ export default function AdminLayout({
   actions?: React.ReactNode;
 }) {
   const [location] = useLocation();
-  const [open, setOpen] = useState(false);
-  const sidebar = (
-    <>
-      <div className="flex h-16 items-center justify-between border-b border-ink/10 px-5">
-        <Link href="/admin" className="font-serif text-xl font-bold">
-          <StudioWordmark compact />
-        </Link>
-        <button
-          className="lg:hidden"
-          onClick={() => setOpen(false)}
-          aria-label="Close admin navigation"
-        >
-          <X />
-        </button>
-      </div>
-      <nav className="flex-1 overflow-y-auto p-3" aria-label="Admin navigation">
-        {groups.map(([label, items]) => (
-          <div key={label} className="mb-5">
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.2em] text-ink/45">
-              {label}
-            </p>
-            {items.map(([href, text, Icon]) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setOpen(false)}
-                className={`flex min-h-11 items-center gap-3 px-3 text-sm font-semibold ${location === href || (href !== "/admin/subscribers" && location.startsWith(`${href}/`)) ? "bg-coral text-paper" : "hover:bg-ink/5"}`}
-              >
-                <Icon size={17} />
-                {text}
-              </Link>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <div className="border-t border-ink/10 p-3">
-        <a
-          href="/"
-          className="flex min-h-11 items-center gap-3 px-3 text-sm font-semibold"
-        >
-          <ExternalLink size={17} />
-          View storefront
-        </a>
-      </div>
-    </>
-  );
+  const active = items.find(([href]) => href === location) ??
+    items.find(([href]) => location.startsWith(href + "/"));
+  const showParent = active && active[0] !== location;
+  const sidebarOpen = !document.cookie.split("; ").includes("sidebar_state=false");
+
   return (
-    <div
-      data-admin-site
-      className="min-h-screen bg-[#f3efe6] font-sans text-ink"
-    >
-      <aside className="admin-sidebar fixed inset-y-0 left-0 z-40 w-64 flex-col border-r border-ink/10 bg-paper">
-        {sidebar}
-      </aside>
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            className="absolute inset-0 bg-ink/40"
-            onClick={() => setOpen(false)}
-            aria-label="Close navigation overlay"
-          />
-          <aside className="relative flex h-full w-[min(86vw,280px)] flex-col bg-paper shadow-2xl">
-            {sidebar}
-          </aside>
-        </div>
-      )}
-      <div className="admin-content">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-ink/10 bg-paper/95 px-4 backdrop-blur md:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setOpen(true)}
-              className="admin-menu-button min-h-11 min-w-11 items-center justify-center"
-              aria-label="Open admin navigation"
-            >
-              <Menu className="mx-auto" />
-            </button>
-            <div>
-              <nav
-                aria-label="Breadcrumb"
-                className="flex items-center gap-1 text-xs text-ink/45"
-              >
-                <Link href="/admin">Admin</Link>
-                <ChevronRight size={12} />
-                <span>{title}</span>
-              </nav>
-              <h1 className="font-serif text-2xl font-bold md:text-3xl">
-                {title}
-              </h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {actions}
-            <PaperTag tone="butter" className="hidden lg:inline-flex">
-              Studio admin
-            </PaperTag>
-            <a
-              href="/"
-              className="hidden min-h-10 items-center border border-ink/15 px-3 text-sm font-semibold sm:flex"
-            >
-              View storefront
-            </a>
-          </div>
+    <SidebarProvider className="admin-theme bg-background text-foreground" defaultOpen={sidebarOpen}>
+      <AdminNavigation active={active?.[0]} />
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex min-h-12 items-center gap-3 border-b bg-background px-3 sm:px-5">
+          <SidebarTrigger aria-label="Toggle admin navigation" />
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList>
+              <BreadcrumbItem><BreadcrumbLink asChild><Link href="/admin">Admin</Link></BreadcrumbLink></BreadcrumbItem>
+              <BreadcrumbSeparator />
+              {showParent && <>
+                <BreadcrumbItem><BreadcrumbLink asChild><Link href={active[0]}>{active[1]}</Link></BreadcrumbLink></BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </>}
+              <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate">{title}</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          <Button asChild variant="outline" size="sm" className="ml-auto hidden shrink-0 sm:inline-flex">
+            <a href="/"><ExternalLink aria-hidden /> View storefront</a>
+          </Button>
         </header>
-        <main className="mx-auto max-w-[1440px] p-4 md:p-6 lg:p-8">
-          {children}
-        </main>
-      </div>
-    </div>
+        <div className="mx-auto w-full max-w-[1440px] min-w-0 px-4 py-5 md:px-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+          <div className="admin-page">{children}</div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

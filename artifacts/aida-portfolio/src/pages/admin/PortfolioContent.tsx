@@ -1,3 +1,5 @@
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "wouter";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -97,9 +99,9 @@ export default function PortfolioContent({
       <AdminLayout
         title="Collections"
         actions={
-          <button className="button-primary" onClick={save} disabled={saving}>
+          <Button className="button-primary" onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
-          </button>
+          </Button>
         }
       >
         {saveMessage && (
@@ -192,7 +194,7 @@ export default function PortfolioContent({
                 </label>
                 <label className="md:col-span-2">
                   Short description
-                  <textarea
+                  <Textarea
                     className={field}
                     rows={2}
                     value={active.shortDescription}
@@ -203,7 +205,7 @@ export default function PortfolioContent({
                 </label>
                 <label className="md:col-span-2">
                   Long story
-                  <textarea
+                  <Textarea
                     className={field}
                     rows={7}
                     value={active.story}
@@ -465,9 +467,9 @@ export default function PortfolioContent({
           <button className="button-link" onClick={create}>
             Create project
           </button>
-          <button className="button-primary" onClick={save} disabled={saving}>
+          <Button className="button-primary" onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
-          </button>
+          </Button>
         </>
       }
     >
@@ -634,7 +636,7 @@ export default function PortfolioContent({
             </label>
             <label className="md:col-span-2">
               Short description
-              <textarea
+              <Textarea
                 className={field}
                 rows={2}
                 value={active.shortDescription}
@@ -643,7 +645,7 @@ export default function PortfolioContent({
             </label>
             <label className="md:col-span-2">
               Project story
-              <textarea
+              <Textarea
                 className={field}
                 rows={6}
                 value={active.story}
@@ -685,7 +687,7 @@ export default function PortfolioContent({
             />
             <label className="md:col-span-2">
               Credits
-              <textarea
+              <Textarea
                 className={field}
                 rows={3}
                 value={active.credits || ""}
@@ -712,9 +714,9 @@ export default function PortfolioContent({
         ) : (
           <section className="admin-card">
             <p>No projects yet.</p>
-            <button className="button-primary mt-4" onClick={create}>
+            <Button className="button-primary mt-4" onClick={create}>
               Create project
-            </button>
+            </Button>
           </section>
         )}
       </div>

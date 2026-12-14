@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { useServerNow } from "@/hooks/use-server-now";
@@ -90,7 +91,7 @@ export default function HomepageSettings() {
   return (
     <AdminLayout
       title="Homepage Settings"
-      actions={<button className="button-primary" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save settings"}</button>}
+      actions={<Button className="button-primary" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save settings"}</Button>}
     >
       {message && <p className="mb-5 border border-ink/15 bg-paper px-4 py-3 text-sm" role="status">{message}</p>}
       <section className="border border-ink/10 bg-paper p-5 sm:p-7">

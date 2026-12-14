@@ -1,0 +1,159 @@
+@theme inline {
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+}
+
+/* CSS variables are scoped to the admin and the sidebar's mobile portal. */
+.admin-theme,
+[data-slot="sidebar"][data-mobile="true"] {
+  --background: 0 0% 100%;
+  --foreground: 240 6% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: 161 43% 17%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 11% 96%;
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: 240 4% 46%;
+  --accent: 156 20% 92%;
+  --accent-foreground: var(--primary);
+  --border: 214 15% 91%;
+  --input: 214 15% 85%;
+  --ring: 161 43% 31%;
+  --destructive: 0 68% 43%;
+  --destructive-foreground: 0 0% 100%;
+  --radius: .5rem;
+  --sidebar: 210 17% 98%;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --color-ink: #18181b;
+  --color-paper: #fff;
+  --color-coral: #aa2727;
+  --font-serif: var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.admin-page {
+  display: flow-root;
+  min-width: 0;
+}
+
+.admin-page :is(h2, h3) {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.admin-page label {
+  font-size: .8125rem;
+  font-weight: 500;
+}
+
+.admin-page :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea):not([data-slot]) {
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding-inline: .625rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: calc(var(--radius) - 2px);
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: .875rem;
+}
+
+.admin-theme :focus-visible,
+[data-slot="sidebar"][data-mobile="true"] :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.admin-page input:is([type="checkbox"], [type="radio"]) {
+  accent-color: hsl(var(--primary));
+}
+
+.admin-page :is(.button-primary, .button-secondary, .admin-button, .button-link) {
+  min-height: 2.25rem;
+  border-radius: calc(var(--radius) - 2px);
+  padding: .375rem .75rem;
+  font-family: var(--font-sans);
+  font-size: .875rem;
+  line-height: 1.25rem;
+  clip-path: none;
+  filter: none;
+  box-shadow: none;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.admin-page .button-primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.admin-page :is(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.admin-page :is(section, article, form, div)[class*="border-ink"] {
+  border-color: hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.admin-page table {
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.admin-page thead {
+  background: hsl(var(--secondary));
+  color: hsl(var(--muted-foreground));
+}
+
+.admin-page :is(th, td) {
+  border-bottom: 1px solid hsl(var(--border));
+  padding: .625rem .75rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.admin-page :where(tbody tr):hover {
+  background-color: hsl(var(--secondary));
+}
+
+.admin-page :is(.admin-button, .button-secondary) {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.admin-page :is(.admin-button, .button-secondary):hover {
+  background: hsl(var(--secondary));
+}
+
+.admin-page .button-primary:hover {
+  background: hsl(var(--primary) / .9);
+}
+
+.admin-page thead th {
+  background: hsl(var(--secondary));
+  font-size: .8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { Link } from "wouter";
@@ -87,7 +88,7 @@ export default function ProductRelations() {
     <div className="mb-4 flex flex-wrap items-center gap-4">
       <Link className="button-link" href="/admin/print-catalog">Print Catalog</Link>
       <span>{rows.filter(connected).length} of {rows.length} products connected</span>
-      <button className="button-primary" disabled={!pending || saving} onClick={async () => {
+      <Button className="button-primary" disabled={!pending || saving} onClick={async () => {
         setSaving(true);
         try {
           const response = await fetch("/api/admin/product-relations", {
@@ -104,7 +105,7 @@ export default function ProductRelations() {
           setMessage("Relationships saved.");
         } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Could not save changes."); }
         finally { setSaving(false); }
-      }}>Save changes ({pending})</button>
+      }}>Save changes ({pending})</Button>
       <button className="button-link" disabled={!pending || saving} onClick={() => { setChanges({}); setMessage(""); }}>Discard changes</button>
     </div>
     <p role="status">{message || (loading ? "Loading Fourthwall catalog…" : error ? "Fourthwall catalog unavailable." : "")}</p>

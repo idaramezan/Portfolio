@@ -1,3 +1,5 @@
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -667,7 +669,7 @@ export default function CampaignComposer() {
 
           <section className="border border-ink/10 bg-paper">
             <div className="flex flex-wrap items-center gap-2 border-b border-ink/10 p-4">
-              <button
+              <Button
                 type="button"
                 className="button-primary"
                 disabled={status !== "idle"}
@@ -680,7 +682,7 @@ export default function CampaignComposer() {
                 )?.is_starter
                   ? "Update template"
                   : "Save template"}
-              </button>
+              </Button>
               <button
                 type="button"
                 className="admin-button"
@@ -856,7 +858,7 @@ export default function CampaignComposer() {
                   </div>
                   {block.type === "text" && (
                     <>
-                      <textarea
+                      <Textarea
                         className="admin-input min-h-28 py-3"
                         value={block.text}
                         onChange={(event) =>
@@ -1433,7 +1435,7 @@ export default function CampaignComposer() {
                   onChange={(event) => setConfirmation(event.target.value)}
                 />
               </label>
-              <button
+              <Button
                 type="button"
                 className="button-primary mt-3 w-full justify-center"
                 disabled={
@@ -1449,7 +1451,7 @@ export default function CampaignComposer() {
                   : recipientMode === "all"
                     ? "Send to all active subscribers"
                     : `Send to ${selectedRecipients.length} selected subscribers`}
-              </button>
+              </Button>
             </div>
             <div aria-live="polite">
               {message && (
@@ -1764,7 +1766,7 @@ function ProductEditor({
             onChange={(event) => update({ customEyebrow: event.target.value })}
             placeholder="Optional editorial eyebrow"
           />
-          <textarea
+          <Textarea
             className="admin-input min-h-20"
             value={block.customDescription}
             onChange={(event) =>

@@ -1,3 +1,5 @@
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { ADMIN_PASSWORD_SESSION_KEY } from "@/pages/Admin";
@@ -280,7 +282,7 @@ export default function Orders() {
                 ))}
                 <label className="mt-3 block text-sm font-semibold">
                   Additional instructions
-                  <textarea
+                  <Textarea
                     className="admin-input mt-1 py-2"
                     rows={3}
                     value={account.instructions || ""}
@@ -503,35 +505,35 @@ export default function Orders() {
                         </DetailField>
                       </dl>
                       <div className="mt-5 overflow-x-auto">
-                        <table className="w-full min-w-[620px] border-collapse text-left text-sm">
-                          <thead>
-                            <tr className="border-b border-ink/15 text-xs uppercase tracking-wider text-ink/45">
-                              <th className="py-2 pr-3">Product</th>
-                              <th className="py-2 pr-3">Type</th>
-                              <th className="py-2 pr-3">Options</th>
-                              <th className="py-2 pr-3">Quantity</th>
-                              <th className="py-2 pr-3">Unit price</th>
-                              <th className="py-2 text-right">Line total</th>
-                            </tr>
-                          </thead>
-                          <tbody>
+                        <Table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                          <TableHeader>
+                            <TableRow className="border-b border-ink/15 text-xs uppercase tracking-wider text-ink/45">
+                              <TableHead className="py-2 pr-3">Product</TableHead>
+                              <TableHead className="py-2 pr-3">Type</TableHead>
+                              <TableHead className="py-2 pr-3">Options</TableHead>
+                              <TableHead className="py-2 pr-3">Quantity</TableHead>
+                              <TableHead className="py-2 pr-3">Unit price</TableHead>
+                              <TableHead className="py-2 text-right">Line total</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {order.items.map((item) => (
-                              <tr
+                              <TableRow
                                 key={item.id}
                                 className="border-b border-ink/10 align-top"
                               >
-                                <td className="py-3 pr-3 font-semibold">
+                                <TableCell className="py-3 pr-3 font-semibold">
                                   {item.product_name}
                                   {item.sku && (
                                     <small className="block text-ink/45">
                                       SKU: {item.sku}
                                     </small>
                                   )}
-                                </td>
-                                <td className="py-3 pr-3">
+                                </TableCell>
+                                <TableCell className="py-3 pr-3">
                                   {item.product_type}
-                                </td>
-                                <td className="py-3 pr-3">
+                                </TableCell>
+                                <TableCell className="py-3 pr-3">
                                   {optionText(item.selected_options) || "None"}
                                   {Number(
                                     item.product_discount_percentage || 0,
@@ -557,18 +559,18 @@ export default function Orders() {
                                       )}
                                     </span>
                                   )}
-                                </td>
-                                <td className="py-3 pr-3">{item.quantity}</td>
-                                <td className="py-3 pr-3">
+                                </TableCell>
+                                <TableCell className="py-3 pr-3">{item.quantity}</TableCell>
+                                <TableCell className="py-3 pr-3">
                                   {money(item.unit_price_minor, order.currency)}
-                                </td>
-                                <td className="py-3 text-right">
+                                </TableCell>
+                                <TableCell className="py-3 text-right">
                                   {money(item.line_total_minor, order.currency)}
-                                </td>
-                              </tr>
+                                </TableCell>
+                              </TableRow>
                             ))}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     </section>
                   </div>

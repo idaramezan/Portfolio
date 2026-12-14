@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { ADMIN_PASSWORD_SESSION_KEY } from "@/pages/Admin";
@@ -104,7 +105,7 @@ export default function Enquiries() {
                   {item.reference_links && <div className="sm:col-span-2"><dt className="font-bold">Reference</dt><dd><a href={item.reference_links} target="_blank" rel="noreferrer">{item.reference_links}</a></dd></div>}
                 </dl>
               )}
-              <textarea
+              <Textarea
                 className="mt-4 w-full border bg-paper p-3"
                 placeholder="Private admin note"
                 defaultValue={item.admin_note || ""}

@@ -1,3 +1,4 @@
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useState } from "react";
 import type { ManagedProduct } from "@/lib/store";
 
@@ -80,14 +81,14 @@ export default function ProductDropInterests({ interests, products }: {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }}>Export filtered CSV</button>
     </div>
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-      <thead><tr>{headers.map((header) => <th className="p-2" key={header}>{header}</th>)}</tr></thead>
-      <tbody>{visible.map((entry) => <tr className="border-t" key={JSON.stringify([entry.drop_id, entry.email, entry.product_id])}>
-        {columns.map((key) => <td className="p-2" key={key}>
+    <div className="overflow-x-auto"><Table className="w-full text-left text-sm">
+      <TableHeader><TableRow>{headers.map((header) => <TableHead className="p-2" key={header}>{header}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{visible.map((entry) => <TableRow className="border-t" key={JSON.stringify([entry.drop_id, entry.email, entry.product_id])}>
+        {columns.map((key) => <TableCell className="p-2" key={key}>
           {key === "product_title" && entry.image_url && <img src={entry.image_url} alt="" loading="lazy" className="mr-2 inline-block h-8 w-8 object-cover" />}
           {key === "subscribed_at" ? new Date(entry.subscribed_at).toLocaleString() : value(entry, key) || "—"}
-        </td>)}
-      </tr>)}</tbody>
-    </table></div>
+        </TableCell>)}
+      </TableRow>)}</TableBody>
+    </Table></div>
   </>;
 }

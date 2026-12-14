@@ -1,3 +1,4 @@
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { Mail, Search, Users } from "lucide-react";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -121,19 +122,19 @@ export default function Subscribers() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="bg-[#f3efe6] text-xs uppercase tracking-[.12em] text-ink/50">
-                <tr>
-                  <th className="px-4 py-3">Subscriber</th>
-                  <th className="px-4 py-3">Subscription date</th>
-                  <th className="px-4 py-3">Welcome email</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink/10">
+            <Table className="w-full min-w-[680px] text-left text-sm">
+              <TableHeader className="bg-[#f3efe6] text-xs uppercase tracking-[.12em] text-ink/50">
+                <TableRow>
+                  <TableHead className="px-4 py-3">Subscriber</TableHead>
+                  <TableHead className="px-4 py-3">Subscription date</TableHead>
+                  <TableHead className="px-4 py-3">Welcome email</TableHead>
+                  <TableHead className="px-4 py-3">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-ink/10">
                 {filtered.map((subscriber) => (
-                  <tr key={subscriber.id}>
-                    <td className="px-4 py-4">
+                  <TableRow key={subscriber.id}>
+                    <TableCell className="px-4 py-4">
                       {subscriber.name && (
                         <strong className="block">{subscriber.name}</strong>
                       )}
@@ -143,32 +144,32 @@ export default function Subscribers() {
                       >
                         {subscriber.email}
                       </a>
-                    </td>
-                    <td className="px-4 py-4">
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
                       {new Intl.DateTimeFormat("en-GB", {
                         dateStyle: "medium",
                         timeStyle: "short",
                         timeZone: "Europe/Istanbul",
                       }).format(new Date(subscriber.subscribedAt))}
-                    </td>
-                    <td className="px-4 py-4">
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
                       <span
                         className={`inline-flex px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${subscriber.welcomeEmailSentAt ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-900"}`}
                       >
                         {subscriber.welcomeEmailSentAt ? "Sent" : "Not sent"}
                       </span>
-                    </td>
-                    <td className="px-4 py-4">
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
                       <span
                         className={`inline-flex px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${subscriber.unsubscribedAt ? "bg-stone-200 text-stone-700" : "bg-green-100 text-green-800"}`}
                       >
                         {subscriber.unsubscribedAt ? "Unsubscribed" : "Active"}
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

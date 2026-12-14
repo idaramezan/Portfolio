@@ -480,63 +480,6 @@ textarea[aria-invalid="true"] {
   color: var(--color-ink);
 }
 
-/* Admin system */
-[data-admin-site] {
-  background: #f3ede4;
-}
-
-[data-admin-site] .admin-sidebar {
-  border-color: var(--color-line);
-  background: var(--color-paper-light);
-}
-
-[data-admin-site] .admin-sidebar nav > div > p {
-  color: var(--color-muted);
-}
-
-[data-admin-site] .admin-sidebar nav a {
-  border-left: 3px solid transparent;
-}
-
-[data-admin-site] .admin-sidebar nav a.bg-coral {
-  border-left-color: var(--color-tomato);
-  background: var(--color-candy-pink-light);
-  color: var(--color-ink);
-}
-
-[data-admin-site] main > div,
-[data-admin-site] main > section,
-[data-admin-site] main > form {
-  border-color: var(--color-line);
-}
-
-[data-admin-site] table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--color-white-warm);
-}
-
-[data-admin-site] th {
-  background: var(--color-paper-soft);
-  color: var(--color-muted);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-[data-admin-site] th,
-[data-admin-site] td {
-  border-bottom: 1px solid var(--color-line);
-}
-
-[data-admin-site] button:not(.button-primary):not(.admin-button) {
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-[data-admin-site] button:not(.button-primary):not(.admin-button):hover {
-  background-color: color-mix(in srgb, var(--color-candy-pink-light) 55%, transparent);
-}
-
 /* Error, empty and loading states */
 .animate-pulse {
   background-image: linear-gradient(100deg, transparent 25%, rgb(255 255 255 / .48) 45%, transparent 65%);
@@ -1287,16 +1230,6 @@ iframe[src*="feedback.smartlook"],
 [id^="smartlook-feedback"],
 [class*="smartlook-feedback"],
 [data-smartlook-feedback] { display: none !important; }
-
-/* Admin buttons stay utility-clean. */
-[data-admin-site] .admin-button {
-  border: 1px solid var(--line);
-  background: var(--paper-light);
-  clip-path: none;
-  color: var(--ink-plum);
-  filter: none;
-  font-family: var(--font-sans);
-}
 
 @media (min-width: 768px) {
   .analytics-sheet__actions { grid-template-columns: 1fr 1fr; }

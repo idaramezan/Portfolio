@@ -1,3 +1,5 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import {
@@ -1065,7 +1067,7 @@ export default function ProductEditor({
             )}
             <label>
               {isMail ? "Teaser description" : "Short description"}
-              <textarea
+              <Textarea
                 value={
                   isMail
                     ? draft.shortDescription || ""
@@ -1084,7 +1086,7 @@ export default function ProductEditor({
             {isMail && (
               <label>
                 Teaser description — Turkish
-                <textarea
+                <Textarea
                   value={draft.shortDescriptionTr || ""}
                   onChange={(e) =>
                     update({ shortDescriptionTr: e.target.value })
@@ -1101,7 +1103,7 @@ export default function ProductEditor({
               <label className="md:col-span-2">
                 Full description{" "}
                 <span className="font-normal text-ink/45">(optional)</span>
-                <textarea
+                <Textarea
                   value={draft.fullDescription || ""}
                   onChange={(e) => update({ fullDescription: e.target.value })}
                   className={area}
@@ -1123,7 +1125,7 @@ export default function ProductEditor({
                 </label>
                 <label className="md:col-span-2">
                   Artwork story
-                  <textarea
+                  <Textarea
                     className={area}
                     value={draft.story || ""}
                     onChange={(e) => update({ story: e.target.value })}
@@ -2274,12 +2276,12 @@ function FormSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-b border-ink/10 pb-7">
-      <h2 className="mb-5 text-lg font-bold">{title}</h2>
-      <div className="grid gap-5 md:grid-cols-2 [&>label]:text-sm [&>label]:font-semibold">
+    <Card>
+      <CardHeader className="px-4 pb-0"><CardTitle>{title}</CardTitle></CardHeader>
+      <CardContent className="grid gap-4 px-4 md:grid-cols-2">
         {children}
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 function ErrorText({ children }: { children: React.ReactNode }) {

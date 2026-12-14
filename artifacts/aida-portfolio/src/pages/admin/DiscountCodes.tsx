@@ -1,3 +1,4 @@
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useEffect, useState } from "react";
 import { Plus, Ticket, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -502,42 +503,42 @@ export default function DiscountCodes() {
           </section>
         ) : (
           <div className="overflow-x-auto border border-ink/10 bg-paper">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink/45">
-                  <th className="p-4">Code</th>
-                  <th className="p-4">Discount</th>
-                  <th className="p-4">Applies to</th>
-                  <th className="p-4">Usage</th>
-                  <th className="p-4">Expiration</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table className="w-full min-w-[760px] text-left text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink/45">
+                  <TableHead className="p-4">Code</TableHead>
+                  <TableHead className="p-4">Discount</TableHead>
+                  <TableHead className="p-4">Applies to</TableHead>
+                  <TableHead className="p-4">Usage</TableHead>
+                  <TableHead className="p-4">Expiration</TableHead>
+                  <TableHead className="p-4">Status</TableHead>
+                  <TableHead className="p-4">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {codes.map((code) => (
-                  <tr key={code.id} className="border-b border-ink/10">
-                    <td className="p-4 font-bold">{code.code}</td>
-                    <td className="p-4">{code.discount_percent}%</td>
-                    <td className="p-4">
+                  <TableRow key={code.id} className="border-b border-ink/10">
+                    <TableCell className="p-4 font-bold">{code.code}</TableCell>
+                    <TableCell className="p-4">{code.discount_percent}%</TableCell>
+                    <TableCell className="p-4">
                       {code.scope === "products"
                         ? `${code.product_ids?.length || 0} selected product${code.product_ids?.length === 1 ? "" : "s"}`
                         : "Entire merchandise order"}
-                    </td>
-                    <td className="p-4">
+                    </TableCell>
+                    <TableCell className="p-4">
                       {code.usage_count} / {code.max_uses ?? "Unlimited"}
-                    </td>
-                    <td className="p-4">
+                    </TableCell>
+                    <TableCell className="p-4">
                       {code.expires_at
                         ? new Date(code.expires_at).toLocaleDateString()
                         : "No expiration"}
-                    </td>
-                    <td className="p-4">
+                    </TableCell>
+                    <TableCell className="p-4">
                       <span className="font-semibold">
                         {effectiveStatus(code)}
                       </span>
-                    </td>
-                    <td className="p-4">
+                    </TableCell>
+                    <TableCell className="p-4">
                       <div className="flex gap-3">
                         <button
                           className="button-link"
@@ -553,11 +554,11 @@ export default function DiscountCodes() {
                           <Trash2 size={16} />
                         </button>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
