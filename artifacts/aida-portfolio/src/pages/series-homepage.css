@@ -1,0 +1,110 @@
+.series-homepage {
+  background: #fff;
+  color: #1c1c1c;
+}
+
+.series-homepage__inner {
+  width: min(86.4%, 1240px);
+  margin-inline: auto;
+  padding-block: clamp(3rem, 7vw, 7rem) clamp(4rem, 11vw, 10rem);
+}
+
+[data-public-site] .series-homepage :is(h1, h2) {
+  --font-serif: "Fraunces", Georgia, serif;
+  margin: 0;
+  color: #1c1c1c;
+  font-size: clamp(2.55rem, 6.25vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -.045em;
+}
+
+.series-homepage p {
+  margin: clamp(.9rem, 2vw, 1.7rem) 0 0;
+  color: #595959;
+  font-size: clamp(1.05rem, 2.26vw, 2rem);
+  font-weight: 350;
+  line-height: 1.24;
+}
+
+.series-homepage__artwork {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  grid-template-rows: auto;
+  gap: clamp(.9rem, 2.8vw, 2.5rem);
+  aspect-ratio: 1163 / 455;
+  margin-top: clamp(1.4rem, 3vw, 2.7rem);
+}
+
+.series-homepage__artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.series-homepage__cta {
+  margin-top: clamp(1rem, 2.8vw, 2.5rem);
+  text-align: center;
+}
+
+.series-homepage__cta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #111;
+  font-size: clamp(1rem, 1.8vw, 1.5rem);
+  text-decoration: underline;
+  text-underline-offset: .13em;
+}
+
+.series-homepage__artist {
+  display: grid;
+  grid-template-columns: minmax(0, 56%) minmax(0, 32.5%);
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  margin-top: clamp(2rem, 4.4vw, 4rem);
+}
+
+.series-homepage__artist img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.series-homepage__social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(.5rem, 1.25vw, 1rem);
+  margin-top: clamp(.6rem, 1.4vw, 1.25rem);
+}
+
+.series-homepage__social a {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  color: #111;
+}
+
+.series-homepage__social svg {
+  width: clamp(1.5rem, 2.8vw, 2.5rem);
+  height: auto;
+}
+
+.series-homepage a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .series-homepage__inner { width: calc(100% - 36px); }
+  .series-homepage__artwork, .series-homepage__artist {
+    grid-template-columns: minmax(0, 1fr);
+    aspect-ratio: auto;
+  }
+  .series-homepage__artwork img { height: auto; }
+  .series-homepage__artist img { width: min(100%, 360px); }
+}

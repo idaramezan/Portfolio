@@ -5,7 +5,7 @@ import { useShopSettings } from "@/hooks/use-shop-settings";
 import { isHomepagePage, resolveHomepagePage } from "@/lib/homepage-mode";
 import { PaintingsIndex } from "@/pages/Collections";
 import { MovingImage, MovingImageLayout } from "@/pages/MovingImage";
-import PortfolioHome from "@/pages/PortfolioHome";
+import SeriesHomepage from "@/pages/SeriesHomepage";
 import UnifiedShop from "@/pages/UnifiedShop";
 import { Link } from "wouter";
 import { useLocale } from "@/lib/locale";
@@ -32,20 +32,20 @@ export default function HomepageEntry() {
   if (selected === "moving-image")
     return (
       <MovingImageLayout>
-        {shoppingLinks}
+        {selected && shoppingLinks}
         <MovingImage embeddedAsHomepage />
       </MovingImageLayout>
     );
 
   return (
     <Shell>
-      {shoppingLinks}
+      {selected && shoppingLinks}
       {selected === "paintings" || selected === "originals" ? (
         <PaintingsIndex embeddedAsHomepage />
       ) : selected === "prints" ? (
         <UnifiedShop embeddedAsHomepage />
       ) : (
-        <PortfolioHome />
+        <SeriesHomepage siteLinks={settings.siteLinks} />
       )}
     </Shell>
   );
