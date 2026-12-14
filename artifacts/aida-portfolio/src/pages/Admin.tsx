@@ -19,6 +19,7 @@ import { StickerDropEditor, StickerDropList } from "@/pages/admin/StickerDrop";
 import { hydrateShopSettingsFromServer } from "@/lib/store";
 import CommerceCollections from "@/pages/admin/CommerceCollections";
 import ProductDrops from "@/pages/admin/ProductDrops";
+import ProductRelations from "@/pages/admin/ProductRelations";
 import FourthwallCatalog from "@/pages/admin/FourthwallCatalog";
 import PaletteEditor from "@/pages/admin/PaletteEditor";
 import PortfolioContent from "@/pages/admin/PortfolioContent";
@@ -143,6 +144,7 @@ export default function Admin() {
   if (location === "/admin/originals") return <Catalog kind="originals" />;
   if (location === "/admin/prints") return <Catalog kind="prints" />;
   if (location === "/admin/product-drops") return <ProductDrops />;
+  if (location === "/admin/product-relations") return <ProductRelations />;
   if (location === "/admin/print-catalog") return <FourthwallCatalog />;
   if (location === "/admin/art-eras") return <ArtErasAdmin />;
   if (location === "/admin/products") return <Catalog kind="prints" />;

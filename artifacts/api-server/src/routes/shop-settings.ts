@@ -484,6 +484,95 @@ router.get("/shop-settings", async (request, response) => {
   }
 });
 
+router.put("/admin/product-relations", requireAdmin, async (request, response) => {
+  const changes = request.body?.changes;
+  if (!Array.isArray(changes) || !changes.length || changes.length > 200 ||
+    changes.some((change) => !change || typeof change.id !== "string" ||
+      !(change.target === null || typeof change.target === "string") ||
+      !(change.previous === null || typeof change.previous === "string")) ||
+    new Set(changes.map((change) => change.id)).size !== changes.length)
+    return response.status(400).json({ error: "Invalid relationship changes." });
+  const catalogue = await getFourthwallCatalog().catch(() => null);
+  if (!catalogue || catalogue.expiresAt <= Date.now())
+    return response.status(503).json({ error: "Fourthwall catalog unavailable." });
+  const byId = new Map(catalogue.products.map((product) => [product.id, product]));
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query("SELECT payload FROM shop_settings WHERE id='primary' FOR UPDATE");
+    const settings = result.rows[0]?.payload;
+    if (!Array.isArray(settings?.printProducts)) throw new Error("Shop catalog unavailable.");
+    const types = settings.fourthwallClassifications || {};
+    const changesById = new Map(changes.map((change) => [change.id, change]));
+    const occupied = new Set<string>();
+    for (const listing of settings.printProducts) {
+      if (listing.fourthwallProductId) occupied.add(listing.fourthwallProductId);
+      for (const variant of listing.fourthwallVariants || []) {
+        if (variant.id === "related-format" && changesById.has(listing.id)) continue;
+        occupied.add(variant.fourthwallProductId);
+      }
+    }
+    for (const { id, target, previous } of changes) {
+      const listing = settings.printProducts.find((entry: { id: string }) => entry.id === id);
+      const primary = byId.get(listing?.fourthwallProductId);
+      if (!listing || listing.status !== "published" || (listing.category || "print") !== "print" || !primary)
+        throw new Error("A selected primary listing is no longer available.");
+      const variants = listing.fourthwallVariants || [];
+      const related = variants.find((variant: { id: string }) => variant.id === "related-format");
+      if ((related?.fourthwallProductId || null) !== previous)
+        throw new Error("A relationship changed in another session. Reload before saving.");
+      const primaryMapping = variants.find((variant: { enabled: boolean; fourthwallProductId: string }) =>
+        variant.enabled && variant.fourthwallProductId === primary.id);
+      const classified = types[primary.id];
+      const primaryFormat = primaryMapping?.variantType || (classified === "Poster" ? "poster" : classified === "Framed" ? "framed" : null);
+      const remaining = variants.filter((variant: { id: string }) => variant.id !== "related-format");
+      if (target) {
+        if (primaryFormat !== "poster" && primaryFormat !== "framed")
+          throw new Error("Classify the primary product as Poster or Framed first.");
+        const opposite = primaryFormat === "poster" ? "framed" : "poster";
+        const relatedProduct = byId.get(target);
+        if (!relatedProduct || occupied.has(target) || types[target] !== (opposite === "framed" ? "Framed" : "Poster"))
+          throw new Error("A related product is already used or has an incompatible format.");
+        if (remaining.some((variant: { enabled: boolean; variantType: string }) => variant.enabled && variant.variantType === opposite))
+          throw new Error("This format already has advanced mappings. Edit it in the product editor.");
+        if (!primaryMapping && remaining.some((variant: { id: string }) => variant.id === "primary-format"))
+          throw new Error("The primary format is disabled. Enable it in the product editor first.");
+        if (!primaryMapping) remaining.push({
+          id: "primary-format", fourthwallProductId: primary.id, fourthwallProductUrl: primary.externalUrl,
+          variantType: primaryFormat, label: primaryFormat === "poster" ? "Poster" : "Framed",
+          enabled: true, isDefault: !remaining.some((variant: { enabled: boolean; variantType: string; isDefault: boolean }) =>
+            variant.enabled && variant.variantType === primaryFormat && variant.isDefault), sortOrder: 0,
+        });
+        remaining.push({
+          id: "related-format", fourthwallProductId: target, fourthwallProductUrl: relatedProduct.externalUrl,
+          variantType: opposite, label: opposite === "framed" ? "Framed" : "Poster",
+          enabled: true, isDefault: true, sortOrder: 1,
+        });
+        occupied.add(target);
+        listing.fourthwallDefaultFormat ||= primaryFormat;
+        if (listing.printOptions?.framing && listing.printOptions.framing.frameAdditionalPriceUsdCents == null &&
+          listing.printOptions.framing.framePriceDifferenceUsdCents == null)
+          listing.printOptions.framing.frameAdditionalPriceUsdCents = 30_000;
+      }
+      listing.fourthwallVariants = remaining;
+      listing.fourthwallVariantGroupEnabled = remaining.some((variant: { enabled: boolean }) => variant.enabled);
+    }
+    if (!validFourthwallConnections(settings)) throw new Error("Invalid Fourthwall format mappings.");
+    await client.query("UPDATE shop_settings SET payload=$1::jsonb, updated_at=now() WHERE id='primary'", [JSON.stringify(settings)]);
+    await client.query("COMMIT");
+    return response.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error && typeof error === "object" && "code" in error) {
+      request.log.error({ error }, "Failed to save product relations");
+      return response.status(500).json({ error: "Could not save relationships." });
+    }
+    return response.status(409).json({ error: error instanceof Error ? error.message : "Could not save relationships." });
+  } finally {
+    client.release();
+  }
+});
+
 router.put("/admin/shop-settings", requireAdmin, async (request, response) => {
   if (!isShopSettings(request.body?.settings))
     return response

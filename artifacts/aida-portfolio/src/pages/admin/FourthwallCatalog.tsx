@@ -65,6 +65,7 @@ export default function FourthwallCatalog() {
       <button aria-pressed={!publishedOnly} onClick={() => setPublishedOnly(false)}>Fourthwall Catalog</button>
       <button aria-pressed={publishedOnly} onClick={() => setPublishedOnly(true)}>Published Products</button>
       <Link href="/admin/product-drops">Product Drops</Link>
+      <Link href="/admin/product-relations">Product Relations</Link>
       <Link href="/admin/prints">Manage local catalog</Link>
     </div>
     <label className="my-4 block">Search products <input className="border p-2" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
