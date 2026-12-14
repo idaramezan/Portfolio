@@ -10,7 +10,7 @@ import {
   getDefaultOptionForFormat,
   getFourthwallFormats,
   getFourthwallVariants,
-  getLowestFourthwallVariant,
+  getPurchasableFourthwallOptions,
   getOptionsForFormat,
 } from "@/lib/fourthwall-variants";
 import type { ManagedProduct } from "@/lib/store";
@@ -19,11 +19,12 @@ import { useToast } from "@/hooks/use-toast";
 
 const words = {
   en: {
-    format: "CHOOSE FORMAT",
-    size: "CHOOSE SIZE",
+    format: "Choose format",
+    size: "Choose size",
+    from: "From",
     quantity: "QUANTITY",
     poster: "Print only",
-    framed: "Ready framed",
+    framed: "Ready to hang",
     unavailable: "Unavailable",
     add: "ADD TO BASKET",
     adding: "ADDING…",
@@ -31,8 +32,9 @@ const words = {
     error: "Couldn't add this piece to your basket. Please try again.",
   },
   tr: {
-    format: "FORMAT SEÇ",
-    size: "BOYUT SEÇ",
+    format: "Format seç",
+    size: "Boyut seç",
+    from: "Başlangıç:",
     quantity: "ADET",
     poster: "Yalnızca baskı",
     framed: "Çerçeveli, hazır",
@@ -108,6 +110,7 @@ export default function InternationalFormatSelector({
   const [format, setFormat] = useState(initialFormat || "");
   const initial = getDefaultOptionForFormat(options, initialFormat || "");
   const [selectedId, setSelectedId] = useState(initial?.id || "");
+  const [variantId, setVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
@@ -120,6 +123,24 @@ export default function InternationalFormatSelector({
         option.available &&
         option.product?.available,
     ) || getDefaultOptionForFormat(options, format);
+  const sizeOptions = getPurchasableFourthwallOptions(formatOptions).flatMap((option) => {
+    const variants = option.product?.variants.filter((variant) => variant.available) || [];
+    const labeled = variants.filter((variant) => variant.attributes?.size?.name?.trim());
+    if (new Set(labeled.map((variant) => variant.attributes?.size?.name?.trim())).size > 1)
+      return labeled.map((variant) => ({ option, variant, label: variant.attributes!.size!.name.trim() }));
+    const label = option.sizeLabel?.trim() || labeled[0]?.attributes?.size?.name?.trim();
+    return label && variants[0] ? [{ option, variant: labeled[0] || variants[0], label }] : [];
+  }).filter((choice, index, choices) =>
+    choices.findIndex((entry) => entry.label === choice.label) === index,
+  );
+  const showSizes = sizeOptions.length > 1;
+  const currentSize = showSizes
+    ? sizeOptions.find((choice) => choice.option.id === selected?.id && choice.variant.id === variantId)
+      || sizeOptions.find((choice) => choice.option.id === selected?.id)
+      || sizeOptions[0]
+    : sizeOptions.find((choice) => choice.option.id === selected?.id);
+  const activeOption = currentSize?.option || selected;
+  const activeVariant = currentSize?.variant || activeOption?.product?.variants.find((variant) => variant.available);
 
   useEffect(() => {
     if (!availableFormats.includes(format))
@@ -128,22 +149,22 @@ export default function InternationalFormatSelector({
   useLayoutEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
     onMediaChange?.({
-      optionId: selected?.id || "",
-      images: getFourthwallDisplayImages(selected, product.name),
+      optionId: activeOption?.id || "",
+      images: getFourthwallDisplayImages(activeOption, product.name),
     });
-  }, [selected?.id, selected?.product]);
+  }, [selected?.id, activeOption?.id, activeOption?.product]);
 
   const chooseFormat = (nextFormat: string) => {
     const next = getDefaultOptionForFormat(options, nextFormat);
     setFormat(nextFormat);
     setSelectedId(next?.id || "");
+    setVariantId("");
     setQuantity(1);
     setError("");
   };
   const add = async () => {
-    const fourthwallVariant = selected?.product?.variants.find(
-      (variant) => variant.available,
-    );
+    const selected = activeOption;
+    const fourthwallVariant = activeVariant;
     if (purchaseLocked || !selected?.product || !fourthwallVariant || busy || !selected.available)
       return;
     setBusy(true);
@@ -171,7 +192,7 @@ export default function InternationalFormatSelector({
         productId: selected.product.id,
         title: product.name,
         format: selected.label,
-        variantName: selected.sizeLabel || "",
+        variantName: currentSize?.label || selected.sizeLabel || fourthwallVariant.attributes?.size?.name || "",
         imageUrl: selected.product.primaryImage?.url,
         quantity,
         unitAmountMinor: Math.round(fourthwallVariant.price.amount * 100),
@@ -212,10 +233,12 @@ export default function InternationalFormatSelector({
         <div className="international-formats__cards" role="radiogroup">
           {formats.map((item) => {
             const formatItems = getOptionsForFormat(options, item);
-            const lowest = getLowestFourthwallVariant(formatItems);
-            const available = Boolean(
-              lowest?.available && lowest.product?.available,
-            );
+            const prices = getPurchasableFourthwallOptions(formatItems)
+              .flatMap((option) => option.product?.variants.filter((variant) => variant.available).map((variant) => variant.price) || [])
+              .sort((first, second) => first.amount - second.amount);
+            const lowest = prices[0];
+            const available = Boolean(lowest);
+            const varies = prices.some((price) => price.amount !== lowest?.amount || price.currency !== lowest?.currency);
             return (
               <button
                 key={item}
@@ -229,15 +252,14 @@ export default function InternationalFormatSelector({
                   className="international-formats__radio"
                   aria-hidden="true"
                 >
-                  {item === format && <Check size={14} />}
                 </span>
                 <span>
-                  <strong>{formatItems[0]?.label || item}</strong>
+                  <strong>{item === "poster" ? "Poster" : item === "framed" ? (locale === "tr" ? "Çerçeveli" : "Framed") : formatItems[0]?.label || item}</strong>
                   <small>{item === "framed" ? text.framed : text.poster}</small>
                 </span>
                 <b>
-                  {available && lowest?.product
-                    ? `From ${lowest.product.price.formatted}`
+                  {lowest
+                    ? `${varies ? text.from + " " : ""}${lowest.formatted}`
                     : text.unavailable}
                 </b>
               </button>
@@ -245,47 +267,40 @@ export default function InternationalFormatSelector({
           })}
         </div>
       </fieldset>
-      <fieldset className="international-formats__sizes">
+      {showSizes && <fieldset className="international-formats__sizes">
         <legend>{text.size}</legend>
         <div>
-          {formatOptions.map((option) => {
-            const available = Boolean(
-              option.available && option.product?.available,
-            );
+          {sizeOptions.map(({ option, variant, label }) => {
+            const checked = currentSize?.variant.id === variant.id && currentSize?.option.id === option.id;
             return (
               <button
-                key={option.id}
+                key={`${option.id}-${variant.id}`}
                 type="button"
-                disabled={!available}
-                aria-pressed={option.id === selected?.id}
+                aria-pressed={checked}
                 onClick={() => {
                   setSelectedId(option.id);
+                  setVariantId(variant.id);
                   setQuantity(1);
                   setError("");
                 }}
               >
                 <span>
-                  {option.id === selected?.id && <Check size={13} />}
-                  {option.sizeLabel || option.product?.name}
+                  {checked && <Check size={13} />}
+                  {label}
                 </span>
                 <small>
-                  {available
-                    ? option.product?.price.formatted
-                    : text.unavailable}
+                  {variant.price.formatted}
                 </small>
               </button>
             );
           })}
         </div>
-      </fieldset>
-      {selected?.product && (
+      </fieldset>}
+      {activeVariant && (
         <>
           <strong className="international-formats__price">
-            {selected.product.price.formatted}
+            {activeVariant.price.formatted}
           </strong>
-          <p className="international-formats__selection">
-            {selected.label} · {selected.sizeLabel}
-          </p>
           {!purchaseLocked && <>
           <div className="international-formats__quantity">
             <span>{text.quantity}</span>
@@ -312,7 +327,7 @@ export default function InternationalFormatSelector({
           <button
             type="button"
             className="button-primary product-detail__cta"
-            disabled={busy || added || !selected.available}
+            disabled={busy || added}
             onClick={() => void add()}
           >
             {added ? (
@@ -329,7 +344,7 @@ export default function InternationalFormatSelector({
           </>}
         </>
       )}
-      {!selected && (
+      {!activeVariant && (
         <p className="international-formats__unavailable">{text.unavailable}</p>
       )}
       {error && (
