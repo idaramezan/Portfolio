@@ -1,0 +1,61 @@
+import { useState } from "react";
+import type { ProductDrop } from "@/hooks/use-product-drops";
+
+export default function ProductDropSignup({ drop, productId, now, locale }: {
+  drop: ProductDrop;
+  productId: string;
+  now: number;
+  locale: "en" | "tr";
+}) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const tr = locale === "tr";
+  if (drop.status === "cancelled")
+    return <p>{tr ? "Bu satış ertelendi." : "This release is on hold."}</p>;
+  const seconds = Math.max(0, Math.ceil((Date.parse(drop.release_at) - now) / 1000));
+  const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+  return (
+    <section className="mt-5 border-t border-ink/15 pt-5">
+      <p className="eyebrow">{tr ? "YAKINDA SATIŞTA" : "UPCOMING RELEASE"}</p>
+      <p className="mt-2">{tr ? "Satışın başlamasına kalan süre" : "Available to order in"}</p>
+      <div role="timer" className="my-3 grid max-w-xs grid-cols-4 gap-2 text-center">
+        {values.map((value, index) => (
+          <div key={index}>
+            <strong className="block font-serif text-2xl tabular-nums">{String(value).padStart(2, "0")}</strong>
+            <small>{(tr ? ["GÜN", "SAAT", "DAKİKA", "SANİYE"] : ["DAYS", "HOURS", "MINUTES", "SECONDS"])[index]}</small>
+          </div>
+        ))}
+      </div>
+      <time dateTime={drop.release_at}>{new Date(drop.release_at).toLocaleString(locale, { dateStyle: "full", timeStyle: "short" })}</time>
+      {drop.description && <p className="mt-2">{drop.description}</p>}
+      {state === "done" ? (
+        <p role="status">{tr ? "Artık listemdesin! Satış başladığında sana haber vereceğim." : "You're on the list! I'll let you know as soon as this release becomes available."}</p>
+      ) : (
+        <form className="mt-4 grid max-w-sm gap-3" onSubmit={async (event) => {
+          event.preventDefault();
+          if (state === "busy") return;
+          setState("busy");
+          try {
+            const response = await fetch("/api/newsletter", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email, productDropId: drop.id, productId, locale, consentToStudioLetter: true }),
+            });
+            setState(response.ok ? "done" : "error");
+          } catch {
+            setState("error");
+          }
+        }}>
+          <input className="border border-ink/15 p-3" type="email" required maxLength={254} value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            aria-label={tr ? "E-posta adresin" : "Your email address"}
+            placeholder={tr ? "E-posta adresin" : "Your email address"} />
+          <label className="text-sm"><input type="checkbox" required /> {tr ? "Satış bildirimi ve atölye e-postalarını kabul ediyorum." : "I agree to receive the release notice and studio emails."}</label>
+          <button className="button-primary" disabled={state === "busy"}>{tr ? "Satış başladığında bana haber ver" : "Notify me when it's available"}</button>
+          {state === "error" && <p role="alert">{tr ? "Kayıt başarısız. Tekrar dene." : "Signup failed. Please try again."}</p>}
+          <small>{tr ? "Spam yok. Sadece önemli duyurular ve ara sıra atölyeden haberler." : "No spam. Just important releases and occasional studio updates."}</small>
+        </form>
+      )}
+    </section>
+  );
+}

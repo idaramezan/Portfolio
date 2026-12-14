@@ -1761,6 +1761,35 @@ router.post("/", async (req, res) => {
 
     await ensureDeliveryColumns();
     const normalizedEmail = email.toLowerCase().trim();
+    if (req.body?.productDropId) {
+      const { productDropId, productId, consentToStudioLetter } = req.body;
+      if (!/^[a-f0-9-]{36}$/i.test(String(productDropId)) ||
+        typeof productId !== "string" || consentToStudioLetter !== true)
+        return res.status(400).json({ error: "Release and newsletter consent are required." });
+      const preferences = await pool.query(
+        "SELECT 1 FROM newsletter_subscribers WHERE email=$1 AND unsubscribed_at IS NOT NULL",
+        [normalizedEmail],
+      );
+      if (preferences.rowCount)
+        return res.status(409).json({ error: "This address is unsubscribed from studio emails." });
+      const signup = await pool.query(
+        `WITH eligible AS (
+           SELECT d.id FROM product_drops d JOIN product_drop_products p ON p.drop_id=d.id
+           WHERE d.id=$1 AND p.product_id=$2 AND d.status='published' AND d.release_at > now()
+         ), subscriber AS (
+           INSERT INTO newsletter_subscribers (email, source, locale, unsubscribe_token)
+           SELECT $3, 'product-drop', $4, gen_random_uuid()::text FROM eligible
+           ON CONFLICT (email) DO NOTHING
+         )
+         INSERT INTO product_drop_interests(drop_id,email,product_id,locale)
+         SELECT id,$3,$2,$4 FROM eligible
+         ON CONFLICT (drop_id,email) DO UPDATE SET email=excluded.email
+         RETURNING drop_id`,
+        [productDropId, productId, normalizedEmail, req.body.locale === "tr" ? "tr" : "en"],
+      );
+      if (!signup.rowCount) return res.status(410).json({ error: "This signup has ended." });
+      return res.json({ ok: true });
+    }
     const normalizedName =
       typeof name === "string" && name.trim() ? name.trim() : null;
     const allowedSources = new Set([

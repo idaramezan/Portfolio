@@ -1,4 +1,15 @@
 import { Router } from "express";
+import { hasLockedFourthwallItems, releaseLockedMessage } from "../lib/product-drops";
+
+async function rejectLocked(res: import("express").Response, ids: string[]) {
+  try {
+    if (!(await hasLockedFourthwallItems(ids))) return false;
+    res.status(409).json({ error: releaseLockedMessage });
+  } catch {
+    res.status(503).json({ error: "Could not verify release availability." });
+  }
+  return true;
+}
 
 const router = Router();
 const LEGACY_API_ORIGIN =
@@ -36,7 +47,7 @@ function checkoutOrigin() {
   }
 }
 
-function items(body: any) {
+function items(body: any): Array<{ variantId: string; quantity: number }> | null {
   if (
     !Array.isArray(body?.items) ||
     body.items.length < 1 ||
@@ -167,6 +178,7 @@ router.post("/fourthwall/cart", async (req, res) => {
   const normalized = items(req.body);
   if (!normalized)
     return res.status(400).json({ error: "Invalid basket item." });
+  if (await rejectLocked(res, normalized.map((item) => item.variantId))) return;
   let result = await provider(
     `/carts?currency=${encodeURIComponent(selectedCurrency)}`,
     {
@@ -208,6 +220,8 @@ for (const action of ["add", "change", "remove"] as const) {
     const normalized = items(req.body);
     if (!normalized)
       return res.status(400).json({ error: "Invalid basket item." });
+    if (action !== "remove" &&
+      await rejectLocked(res, normalized.map((item) => item.variantId))) return;
     return reply(
       res,
       await compatibleProvider(
@@ -234,9 +248,21 @@ for (const action of ["add", "change", "remove"] as const) {
   });
 }
 
-router.get("/fourthwall/cart/:cartId/checkout", (req, res) => {
+router.get("/fourthwall/cart/:cartId/checkout", async (req, res) => {
   if (!validId(req.params.cartId))
     return res.status(400).json({ error: "Invalid basket." });
+  const cart = await compatibleProvider(
+    cartPath(`/carts/${encodeURIComponent(req.params.cartId)}`, req.query.currency),
+  );
+  const rows = cart.data?.items;
+  if (!cart.ok || !Array.isArray(rows))
+    return res.status(503).json({ error: "Could not verify basket contents." });
+  const ids = rows.map((item: { variantId?: unknown; variant?: { id?: unknown } }) =>
+    item.variantId ?? item.variant?.id,
+  );
+  if (!ids.every(validId))
+    return res.status(503).json({ error: "Could not verify basket items." });
+  if (await rejectLocked(res, ids)) return;
   const origin = checkoutOrigin();
   if (!origin)
     return res
@@ -251,10 +277,11 @@ router.get("/fourthwall/cart/:cartId/checkout", (req, res) => {
   return res.json({ checkoutUrl: url.toString() });
 });
 
-router.post("/fourthwall/checkout", (req, res) => {
+router.post("/fourthwall/checkout", async (req, res) => {
   const normalized = items(req.body);
   if (!normalized)
     return res.status(400).json({ error: "Invalid basket item." });
+  if (await rejectLocked(res, normalized.map((item) => item.variantId))) return;
   const origin = checkoutOrigin();
   if (!origin)
     return res

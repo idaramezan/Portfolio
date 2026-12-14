@@ -5,6 +5,8 @@ import {
   type Response,
 } from "express";
 import { pool } from "@workspace/db";
+import { randomUUID } from "node:crypto";
+import { deliverProductDrops } from "../lib/product-drop-delivery";
 import { getFourthwallCatalog } from "./international";
 
 const router = Router();
@@ -250,6 +252,109 @@ function normalizeAceos(settings: Record<string, any>) {
   }
   return null;
 }
+
+router.get("/product-drops", async (_request, response) => {
+  const result = await pool.query(
+    `SELECT d.id, d.name, d.description, d.release_at, d.status,
+      array_agg(p.product_id) AS product_ids
+      FROM product_drops d JOIN product_drop_products p ON p.drop_id = d.id
+      WHERE d.status = 'cancelled' OR (d.status = 'published' AND d.release_at > now())
+      GROUP BY d.id`,
+  );
+  response.setHeader("Cache-Control", "no-store");
+  const settings = await pool.query("SELECT payload FROM shop_settings WHERE id='primary'");
+  const products = settings.rows[0]?.payload?.printProducts || [];
+  return response.json({
+    serverNow: Date.now(),
+    drops: result.rows.map((drop) => ({
+      ...drop,
+      fourthwall_ids: products
+        .filter((product: { id: string }) => drop.product_ids.includes(product.id))
+        .flatMap((product: { fourthwallProductId?: string; fourthwallVariants?: Array<{ fourthwallProductId: string }> }) =>
+          [product.fourthwallProductId, ...(product.fourthwallVariants || []).map((variant) => variant.fourthwallProductId)].filter(Boolean)),
+    })),
+  });
+});
+
+router.get("/admin/product-drops", requireAdmin, async (_request, response) => {
+  const result = await pool.query(
+    `SELECT d.*, ARRAY(SELECT product_id FROM product_drop_products WHERE drop_id = d.id) AS product_ids
+      FROM product_drops d ORDER BY release_at DESC`,
+  );
+  return response.json({ drops: result.rows });
+});
+
+router.get("/admin/product-drops/:id/interests", requireAdmin, async (request, response) => {
+  const result = await pool.query(
+    `SELECT i.email, i.product_id, i.subscribed_at,
+       CASE WHEN i.delivery_status IN ('sending', 'failed') AND i.first_attempt_at <= now()-interval '20 hours'
+         THEN 'needs review' ELSE i.delivery_status END AS delivery_status,
+       s.unsubscribed_at IS NULL AND s.id IS NOT NULL AS eligible
+       FROM product_drop_interests i LEFT JOIN newsletter_subscribers s ON s.email=i.email
+       WHERE i.drop_id=$1 ORDER BY i.subscribed_at DESC`,
+    [request.params.id],
+  );
+  response.setHeader("Cache-Control", "no-store");
+  return response.json({ interests: result.rows });
+});
+
+router.put("/admin/product-drops/:id/send", requireAdmin, async (request, response) => {
+  if (!process.env.RESEND_API_KEY)
+    return response.status(503).json({ error: "Email provider is not configured." });
+  const due = await pool.query(
+    "SELECT id FROM product_drops WHERE id=$1 AND status='published' AND release_at <= now()",
+    [request.params.id],
+  );
+  if (!due.rowCount) return response.status(409).json({ error: "The drop has not been released." });
+  return response.json({ sent: await deliverProductDrops(request.params.id) });
+});
+
+router.put("/admin/product-drops", requireAdmin, async (request, response) => {
+  const { id, name, description, releaseAt, status, productIds } = request.body ?? {};
+  if (
+    (id && !/^[a-f0-9-]{36}$/i.test(id)) ||
+    typeof name !== "string" || !name.trim() || name.length > 160 ||
+    !Number.isFinite(Date.parse(releaseAt)) ||
+    !["draft", "published", "cancelled"].includes(status) ||
+    !Array.isArray(productIds) || !productIds.length ||
+    !productIds.every((productId) => typeof productId === "string")
+  ) return response.status(400).json({ error: "Enter a name, release time and valid products." });
+  const client = await pool.connect();
+  const dropId = id || randomUUID();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query("SELECT payload FROM shop_settings WHERE id='primary' FOR UPDATE");
+    const eligible = new Set((result.rows[0]?.payload?.printProducts || [])
+      .filter((product: { status: string; fourthwallProductId?: string; fourthwallVariantGroupEnabled?: boolean }) =>
+        product.status === "published" && (product.fourthwallProductId || product.fourthwallVariantGroupEnabled))
+      .map((product: { id: string }) => product.id));
+    if (!productIds.every((productId) => eligible.has(productId))) {
+      await client.query("ROLLBACK");
+      return response.status(400).json({ error: "Select published Fourthwall listings." });
+    }
+    await client.query(
+      `INSERT INTO product_drops (id, name, description, release_at, status)
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO UPDATE SET
+        name=excluded.name, description=excluded.description, release_at=excluded.release_at,
+        status=excluded.status, updated_at=now()`,
+      [dropId, name.trim(), String(description || "").slice(0, 2000), new Date(releaseAt).toISOString(), status],
+    );
+    await client.query("DELETE FROM product_drop_products WHERE drop_id=$1", [dropId]);
+    await client.query(
+      "INSERT INTO product_drop_products (drop_id, product_id) SELECT $1, unnest($2::text[])",
+      [dropId, [...new Set(productIds)]],
+    );
+    await client.query("COMMIT");
+    return response.json({ id: dropId });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if ((error as { code?: string }).code === "23505")
+      return response.status(409).json({ error: "A selected product already belongs to a drop." });
+    throw error;
+  } finally {
+    client.release();
+  }
+});
 
 router.get("/shop-settings", async (request, response) => {
   try {

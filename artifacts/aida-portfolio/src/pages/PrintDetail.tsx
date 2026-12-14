@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { Check, Minus, PackageCheck, Plus } from "lucide-react";
 import { useShopSettings } from "@/hooks/use-shop-settings";
+import { useProductDrops } from "@/hooks/use-product-drops";
+import ProductDropSignup from "@/components/ProductDropSignup";
 import { useInternationalProducts } from "@/hooks/use-international";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useLocale } from "@/lib/locale";
@@ -112,6 +114,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const [, legacyParams] = useRoute("/shop/:market/prints/:slug");
   const params = canonicalParams || legacyParams;
   const settings = useShopSettings();
+  const releases = useProductDrops();
   const international = useInternationalProducts();
   const { locale } = useLocale();
   const c = detailCopy[locale];
@@ -184,6 +187,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       </section>
     );
 
+  const drop = releases.find(product.id);
   const shortDescription = product.description;
   const fullDescription = product.fullDescription || product.description;
   const requestedEditionId = query.get("limited");
@@ -487,7 +491,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     : "PRODUCT INFORMATION"}
               </p>
               <DestinationControl compact />
-              {sold ? (
+              {sold && !drop ? (
                 <p>
                   <strong>{c.unavailable}</strong>
                 </p>
@@ -497,7 +501,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   className="button-primary product-detail__cta"
                   onClick={() =>
                     openDestination((next) => {
-                      if (next.countryCode !== "TR" && internationalHref)
+                      if (!drop && next.countryCode !== "TR" && internationalHref)
                         window.location.assign(internationalHref);
                     })
                   }
@@ -724,6 +728,9 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                       </fieldset>
                     )}
 
+                  {drop ? (
+                    <Money baseAmountUsdCents={pricing.unitPriceCents} canonicalCurrency="TRY" />
+                  ) : <>
                   <section className="mt-6 border-t border-ink/10 pt-6">
                     <p className="eyebrow">
                       {locale === "tr" ? "ADET" : "QUANTITY"}
@@ -892,6 +899,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                       ? "Türkiye teslimatı otomatik hesaplanır."
                       : "Türkiye delivery is calculated automatically."}
                   </p>
+                  </>}
                 </div>
               ) : international.loading ? (
                 <p>
@@ -907,6 +915,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   shopUrl={international.shopUrl}
                   countryCode={destination.countryCode}
                   locale={locale}
+                  purchaseLocked={Boolean(drop)}
                   maxQuantity={limitedEdition ? 1 : 99}
                   limitedEditionSlug={limitedEdition?.slug}
                   onMediaChange={(media) =>
@@ -923,6 +932,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   </Link>
                 </>
               )}
+              {drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale} />}
             </div>
             {fullDescription && fullDescription !== shortDescription && (
               <div className="print-story-detail__full">

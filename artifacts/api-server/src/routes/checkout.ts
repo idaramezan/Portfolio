@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
+import { lockedProductIds, releaseLockedMessage } from "../lib/product-drops";
 import { emailShell, escapeHtml, OWNER_EMAIL, sendEmail } from "../lib/email";
 import { getUsdTryRate } from "./currency";
 import { calculateCheckoutShipping } from "../lib/checkout-pricing";
@@ -276,6 +277,7 @@ async function calculate(body: any) {
   );
   const settings = result.rows[0]?.payload;
   if (!settings) throw new Error("The shop catalogue is unavailable.");
+  const releaseLocks = await lockedProductIds();
   const currency = market === "turkiye" ? "TRY" : "USD";
   const fx = market === "turkiye" ? await getUsdTryRate() : null;
   const items: any[] = [];
@@ -322,6 +324,8 @@ async function calculate(body: any) {
         ? { id: "custom-palette", name: "Custom Watercolor Palette", status: "published", available: true, priceMinor: settings.paletteSettings.priceMinor, imageUrl: settings.paletteSettings.coverImage }
         : null
       : catalog?.find((x: any) => x.id === input.productId);
+    if (kind === "print" && product && releaseLocks.has(String(product.id)))
+      throw new Error(releaseLockedMessage);
     if (
       !product ||
       ["sold", "sold_out", "archived", "draft"].includes(product.status) ||
@@ -638,6 +642,13 @@ publicRouter.post(
         "SELECT payload FROM shop_settings WHERE id='primary' FOR UPDATE",
       );
       const lockedSettings = lockedSettingsResult.rows[0]?.payload;
+      const activeReleases = await client.query<{ product_id: string }>(
+        `SELECT p.product_id FROM product_drop_products p JOIN product_drops d ON d.id=p.drop_id
+          WHERE d.status='cancelled' OR (d.status='published' AND d.release_at > now())`,
+      );
+      const releaseIds = new Set(activeReleases.rows.map((entry) => entry.product_id));
+      if (quote.items.some((item) => item.kind === "print" && releaseIds.has(item.productId)))
+        throw new Error(releaseLockedMessage);
       for (const item of quote.items.filter((entry) => entry.kind === "aceo")) {
         const product = lockedSettings?.printProducts?.find(
           (entry: any) => entry.id === item.productId,

@@ -4,6 +4,8 @@ import { Link, useRoute } from "wouter";
 import ProductImageLightbox from "@/components/ProductImageLightbox";
 import FourthwallVariantPicker from "@/components/FourthwallVariantPicker";
 import { useInternationalProducts } from "@/hooks/use-international";
+import { useProductDrops } from "@/hooks/use-product-drops";
+import ProductDropSignup from "@/components/ProductDropSignup";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useToast } from "@/hooks/use-toast";
 import { trackAnalytics } from "@/lib/analytics";
@@ -44,6 +46,7 @@ export default function FourthwallProductDetail() {
   const { locale } = useLocale();
   const text = copy[locale];
   const international = useInternationalProducts();
+  const releases = useProductDrops();
   const { toast } = useToast();
   const product = international.products.find(
     (item) => item.slug === params?.slug,
@@ -82,10 +85,11 @@ export default function FourthwallProductDetail() {
     );
   const variant =
     available.find((item) => item.id === variantId) || available[0];
+  const drop = releases.find(product.id);
   const normalizedVariant =
     variant && normalizeFourthwallVariant(product.name, variant);
   const add = async () => {
-    if (!variant || busy) return;
+    if (!variant || busy || drop) return;
     setBusy(true);
     setError("");
     try {
@@ -165,6 +169,7 @@ export default function FourthwallProductDetail() {
               <strong className="standalone-fourthwall-purchase__price">
                 {variant.price.formatted}
               </strong>
+              {!drop && <>
               <div className="international-formats__quantity">
                 <span>{text.quantity}</span>
                 <div>
@@ -206,6 +211,7 @@ export default function FourthwallProductDetail() {
                   text.add
                 )}
               </button>
+              </>}
               {error && (
                 <p role="alert" className="international-formats__error">
                   {error}
@@ -217,6 +223,7 @@ export default function FourthwallProductDetail() {
               {text.unavailable}
             </p>
           )}
+          {drop && <ProductDropSignup key={drop.id} drop={drop} productId={drop.product_ids[0]} now={releases.now} locale={locale} />}
         </article>
       </div>
     </section>

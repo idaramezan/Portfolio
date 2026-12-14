@@ -79,6 +79,7 @@ export default function InternationalFormatSelector({
   countryCode,
   locale,
   onMediaChange,
+  purchaseLocked = false,
   maxQuantity = 99,
   limitedEditionSlug,
 }: {
@@ -88,6 +89,7 @@ export default function InternationalFormatSelector({
   countryCode: string;
   locale: "en" | "tr";
   onMediaChange?: (media: SelectedFourthwallMedia) => void;
+  purchaseLocked?: boolean;
   maxQuantity?: number;
   limitedEditionSlug?: string;
 }) {
@@ -142,7 +144,7 @@ export default function InternationalFormatSelector({
     const fourthwallVariant = selected?.product?.variants.find(
       (variant) => variant.available,
     );
-    if (!selected?.product || !fourthwallVariant || busy || !selected.available)
+    if (purchaseLocked || !selected?.product || !fourthwallVariant || busy || !selected.available)
       return;
     setBusy(true);
     setError("");
@@ -284,6 +286,7 @@ export default function InternationalFormatSelector({
           <p className="international-formats__selection">
             {selected.label} · {selected.sizeLabel}
           </p>
+          {!purchaseLocked && <>
           <div className="international-formats__quantity">
             <span>{text.quantity}</span>
             <div>
@@ -323,6 +326,7 @@ export default function InternationalFormatSelector({
               text.add
             )}
           </button>
+          </>}
         </>
       )}
       {!selected && (

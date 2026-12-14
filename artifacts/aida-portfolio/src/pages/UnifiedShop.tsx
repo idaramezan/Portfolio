@@ -7,6 +7,7 @@ import ProductPrice from "@/components/ProductPrice";
 import { useInternationalProducts } from "@/hooks/use-international";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useShopSettings } from "@/hooks/use-shop-settings";
+import { useProductDrops } from "@/hooks/use-product-drops";
 import { useToast } from "@/hooks/use-toast";
 import { trackAnalytics } from "@/lib/analytics";
 import { isSafeFourthwallUrl } from "@/lib/fourthwall";
@@ -434,6 +435,7 @@ function ProductCatalogue({
   externalProducts?: ReturnType<typeof useInternationalProducts>["products"];
 }) {
   const local = destination.countryCode === "TR";
+  const releases = useProductDrops();
   const visible =
     kind === "originals"
       ? products
@@ -471,7 +473,7 @@ function ProductCatalogue({
               cardVariant?.href || fallback,
             );
             const href =
-              !local && product.category === "tshirt" && linked?.slug
+              !releases.find(product.id) && !local && product.category === "tshirt" && linked?.slug
                 ? `/shop/fourthwall/${linked.slug}`
                 : kind === "originals"
                   ? `/artworks/${product.slug || product.id}`
@@ -506,7 +508,9 @@ function ProductCatalogue({
                 imagePriority={index < 3}
                 title={product.name}
                 price={price}
-                metadata={`${kind === "originals" ? (locale === "tr" ? "ORİJİNAL" : "ORIGINAL") : locale === "tr" ? "BASKI" : "PRINT"} · ${isSoldOut(product) ? sold : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
+                metadata={releases.find(product.id)
+                  ? (locale === "tr" ? "Yakında satışta" : "Coming soon")
+                  : `${kind === "originals" ? (locale === "tr" ? "ORİJİNAL" : "ORIGINAL") : locale === "tr" ? "BASKI" : "PRINT"} · ${isSoldOut(product) ? sold : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
                 status={isSoldOut(product) ? "sold" : presentation.availability}
                 onNavigate={() =>
                   trackAnalytics("product_view", {

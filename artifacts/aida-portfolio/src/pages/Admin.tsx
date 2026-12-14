@@ -19,6 +19,8 @@ import DiscountCodes from "@/pages/admin/DiscountCodes";
 import { StickerDropEditor, StickerDropList } from "@/pages/admin/StickerDrop";
 import { hydrateShopSettingsFromServer } from "@/lib/store";
 import CommerceCollections from "@/pages/admin/CommerceCollections";
+import ProductDrops from "@/pages/admin/ProductDrops";
+import FourthwallCatalog from "@/pages/admin/FourthwallCatalog";
 import PaletteEditor from "@/pages/admin/PaletteEditor";
 import PortfolioContent from "@/pages/admin/PortfolioContent";
 import Enquiries from "@/pages/admin/Enquiries";
@@ -141,6 +143,8 @@ export default function Admin() {
     return <ProductEditor kind={editor[1] as "originals" | "prints"} />;
   if (location === "/admin/originals") return <Catalog kind="originals" />;
   if (location === "/admin/prints") return <Catalog kind="prints" />;
+  if (location === "/admin/product-drops") return <ProductDrops />;
+  if (location === "/admin/print-catalog") return <FourthwallCatalog />;
   if (location === "/admin/art-eras") return <ArtErasAdmin />;
   if (location === "/admin/products") return <Catalog kind="prints" />;
   if (location === "/admin/inventory") return <Inventory />;
