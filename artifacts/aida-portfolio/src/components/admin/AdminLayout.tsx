@@ -27,76 +27,31 @@ import {
 import { PaperTag, StudioWordmark } from "@/components/ui/playful-studio";
 
 const groups = [
-  [
-    "Overview",
-    [
-      ["/admin", "Dashboard", Gauge],
-      ["/admin/analytics", "Analytics", ChartNoAxesCombined],
-    ],
-  ],
-  [
-    "Catalog",
-    [
-      [
-        "/admin/weekly-limited-collections",
-        "Weekly Limited Collections",
-        CalendarDays,
-      ],
-      ["/admin/site-content/homepage", "Homepage", PanelsTopLeft],
-      ["/admin/site-content/homepage-settings", "Homepage Settings", Settings],
-      ["/admin/moving-image", "Animation", Film],
-      ["/admin/originals", "Originals", PanelsTopLeft],
-      ["/admin/print-catalog", "Print Catalog", Images],
-      ["/admin/product-drops", "Product Drops", CalendarDays],
-      ["/admin/art-eras", "Art Eras", Sparkles],
-      ["/admin/palettes", "Palettes", PackageOpen],
-      ["/admin/media", "Media Library", Images],
-    ],
-  ],
-  [
-    "International",
-    [
-      ["/admin/settings/fourthwall", "Fourthwall", Globe2],
-      ["/admin/animation-merch", "Animation Merch", ShoppingBag],
-    ],
-  ],
-  [
-    "Store management",
-    [
-      ["/admin/orders", "Orders", ShoppingBag],
-      ["/admin/enquiries", "Creative Enquiries", MessageCircle],
-      ["/admin/inventory", "Inventory", Boxes],
-      ["/admin/discount-codes", "Discount Codes", Ticket],
-    ],
-  ],
-  [
-    "Marketing",
-    [
-      ["/admin/events", "Events", CalendarDays],
-      ["/admin/mail-club", "Mail Club", Mails],
-      ["/admin/marketing/event-banner", "Homepage Event Feature", CalendarDays],
-      ["/admin/sticker-drop", "Sticker Drop", Sparkles],
-      ["/admin/subscribers/featured-letter", "Newsletter", Mails],
-    ],
-  ],
-  [
-    "Audience",
-    [
-      ["/admin/subscribers", "Subscribers", Users],
-      ["/admin/subscribers/compose", "Email composer", Mails],
-      ["/admin/subscribers/featured-letter", "Featured letter", Sparkles],
-      ["/admin/events/painting-day", "Event registrations", CalendarDays],
-    ],
-  ],
-  ["Links", [["/admin/settings/links", "Link Hub & Social", Instagram]]],
-  [
-    "Settings",
-    [
-      ["/admin/settings/whatsapp", "WhatsApp", MessageCircle],
-      ["/admin/settings/currency", "Currency", CircleDollarSign],
-      ["/admin/settings/site", "Site Settings", Settings],
-    ],
-  ],
+  ["Shop", [
+    ["/admin/originals", "Original Artworks", PanelsTopLeft],
+    ["/admin/print-catalog", "Print Catalog", Images],
+    ["/admin/product-drops", "Product Drops", CalendarDays],
+    ["/admin/orders", "Orders", ShoppingBag],
+    ["/admin/inventory", "Inventory", Boxes],
+    ["/admin/discount-codes", "Discount Codes", Ticket],
+  ]],
+  ["Audience", [
+    ["/admin/subscribers", "Newsletter Subscribers", Users],
+    ["/admin/subscribers/featured-letter", "Studio Letter", Sparkles],
+    ["/admin/subscribers/compose", "Email Campaigns", Mails],
+    ["/admin/enquiries", "Creative Enquiries", MessageCircle],
+  ]],
+  ["Website", [
+    ["/admin/site-content/homepage", "Homepage", PanelsTopLeft],
+    ["/admin/site-content/homepage-settings", "Homepage Settings", Settings],
+    ["/admin/moving-image", "Animation", Film],
+    ["/admin/media", "Media Library", Images],
+    ["/admin/settings/links", "Social & Link Hub", Instagram],
+    ["/admin/settings/fourthwall", "Fourthwall", Globe2],
+    ["/admin/settings/whatsapp", "WhatsApp", MessageCircle],
+    ["/admin/settings/currency", "Currency", CircleDollarSign],
+    ["/admin/settings/site", "Site Settings", Settings],
+  ]],
 ] as const;
 
 export default function AdminLayout({
@@ -135,7 +90,7 @@ export default function AdminLayout({
                 key={href}
                 href={href}
                 onClick={() => setOpen(false)}
-                className={`flex min-h-11 items-center gap-3 px-3 text-sm font-semibold ${location === href || (href !== "/admin" && href !== "/admin/subscribers" && location.startsWith(`${href}/`)) ? "bg-coral text-paper" : "hover:bg-ink/5"}`}
+                className={`flex min-h-11 items-center gap-3 px-3 text-sm font-semibold ${location === href || (href !== "/admin/subscribers" && location.startsWith(`${href}/`)) ? "bg-coral text-paper" : "hover:bg-ink/5"}`}
               >
                 <Icon size={17} />
                 {text}

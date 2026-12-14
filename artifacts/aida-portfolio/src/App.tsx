@@ -13,26 +13,15 @@ import { LocaleProvider } from "@/lib/locale";
 import Links from "@/pages/Links";
 import OriginalDetail from "@/pages/OriginalDetail";
 import PrintDetail from "@/pages/PrintDetail";
-import AnalyticsConsent from "@/components/AnalyticsConsent";
-import { analyticsConsent, trackAnalytics } from "@/lib/analytics";
-import StickerDropExperience from "@/components/StickerDropExperience";
 import Checkout, { CheckoutSuccess } from "@/pages/Checkout";
-import EventApply from "@/pages/EventApply";
-import Events from "@/pages/Events";
-import EventDetail from "@/pages/EventDetail";
-import EventReview from "@/pages/EventReview";
 import { ShippingDestinationProvider } from "@/lib/shipping-destination";
 import UnifiedShop from "@/pages/UnifiedShop";
 import FourthwallProductDetail from "@/pages/FourthwallProductDetail";
-import AceoDetail from "@/pages/AceoDetail";
 import { PaintingsIndex } from "@/pages/Collections";
 import { MovingImage, MovingImageDetail, MovingImageLayout } from "@/pages/MovingImage";
 import MovingCommission from "@/pages/MovingCommission";
 import Faq from "@/pages/Faq";
 import { Privacy, Terms } from "@/pages/Legal";
-import LimitedEditionDetail from "@/pages/LimitedEditionDetail";
-import ArtEraDetail from "@/pages/ArtEraDetail";
-import LimitedCollectionDetail from "@/pages/LimitedCollectionDetail";
 import HomepageEntry from "@/pages/HomepageEntry";
 
 const queryClient = new QueryClient();
@@ -76,21 +65,15 @@ function Router() {
       <Route>
         <Shell>
           <Switch>
-            <Route path="/eras/:slug" component={ArtEraDetail} />
-            <Route
-              path="/limited-collections/:slug"
-              component={LimitedCollectionDetail}
-            />
+            <Route path="/eras/:slug"><RedirectTo to="/paintings" /></Route>
+            <Route path="/limited-collections/:slug"><RedirectTo to="/shop" /></Route>
             <Route path="/paintings/:slug">
               <RedirectTo to="/paintings" />
             </Route>
             <Route path="/paintings">
               <PaintingsIndex />
             </Route>
-            <Route
-              path="/limited-editions/:slug"
-              component={LimitedEditionDetail}
-            />
+            <Route path="/limited-editions/:slug"><RedirectTo to="/shop" /></Route>
             <Route path="/artworks/:slug">
               {() => <OriginalDetail market="international" />}
             </Route>
@@ -132,7 +115,7 @@ function Router() {
             <Route path="/shop/originals/:slug">
               {() => <OriginalDetail market="turkiye" />}
             </Route>
-            <Route path="/shop/aceos/:slug" component={AceoDetail} />
+            <Route path="/shop/aceos/:slug"><RedirectTo to="/paintings" /></Route>
             <Route path="/shop/prints/:slug">
               {() => <PrintDetail market="turkiye" />}
             </Route>
@@ -168,12 +151,6 @@ function Router() {
             <Route path="/studio-letter">
               <RedirectTo to="/" />
             </Route>
-            <Route path="/event">
-              <RedirectTo to="/events" />
-            </Route>
-            <Route path="/events/:slug/review/:token">
-              {(params) => <EventReview token={params.token} />}
-            </Route>
             <Route path="/checkout/turkiye">
               {() => <Checkout market="turkiye" />}
             </Route>
@@ -183,13 +160,6 @@ function Router() {
             <Route path="/checkout/success/:orderNumber">
               {(params) => <CheckoutSuccess orderNumber={params.orderNumber} />}
             </Route>
-            <Route path="/events/:eventId/apply">
-              {(params) => <EventApply eventId={params.eventId} />}
-            </Route>
-            <Route path="/events/:slug">
-              {(params) => <EventDetail slug={params.slug} />}
-            </Route>
-            <Route path="/events" component={Events} />
             <Route path="/international">
               <RedirectTo to="/shop/international" />
             </Route>
@@ -201,40 +171,6 @@ function Router() {
   );
 }
 
-function AnalyticsRouteTracker() {
-  const [location] = useLocation();
-  useEffect(() => {
-    if (
-      !analyticsConsent() ||
-      location.startsWith("/admin") ||
-      /^\/events\/[^/]+\/review\//.test(location)
-    )
-      return;
-    trackAnalytics("page_view");
-    if (location === "/shop/turkiye") trackAnalytics("turkiye_shop_opened");
-    if (location === "/shop/international")
-      trackAnalytics("international_shop_opened");
-  }, [location]);
-  useEffect(() => {
-    const click = (event: MouseEvent) => {
-      const element = (event.target as Element | null)?.closest("a,button");
-      if (!element) return;
-      const href = element instanceof HTMLAnchorElement ? element.href : "";
-      if (href.includes("wa.me/")) trackAnalytics("whatsapp_checkout_started");
-      else if (
-        href &&
-        new URL(href, window.location.href).origin !== window.location.origin
-      )
-        trackAnalytics("outbound_link_click", {
-          metadata: { hrefDomain: new URL(href).hostname },
-        });
-    };
-    document.addEventListener("click", click);
-    return () => document.removeEventListener("click", click);
-  }, []);
-  return null;
-}
-
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -243,12 +179,9 @@ function App() {
           <CurrencyProvider>
             <TooltipProvider>
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                <AnalyticsRouteTracker />
-                <StickerDropExperience />
                 <Router />
               </WouterRouter>
               <Toaster />
-              <AnalyticsConsent />
             </TooltipProvider>
           </CurrencyProvider>
         </ShippingDestinationProvider>

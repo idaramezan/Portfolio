@@ -142,7 +142,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     setAdded(false);
     setPurchaseError("");
   }, [product?.id, availableSizes]);
-  const query = new URLSearchParams(window.location.search);
   const defaultBack = "/shop?category=prints";
   const preview = Boolean(product && (product.releasePreview || releases.find(product.id)));
   const drop = product && (releases.find(product.id) || (product.releasePreview ? releases.known(product.id) : undefined));
@@ -194,28 +193,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
 
   const shortDescription = product.description;
   const fullDescription = product.fullDescription || product.description;
-  const requestedEditionId = query.get("limited");
-  const limitedEdition = settings.limitedEditionGroups.find(
-    (item) =>
-      item.productId === product.id &&
-      item.editionEnabled !== false &&
-      (!requestedEditionId || item.id === requestedEditionId),
-  );
-  const limitedCollection = limitedEdition
-    ? settings.weeklyLimitedCollections.find((item) =>
-        item.editionGroupIds.includes(limitedEdition.id),
-      )
-    : undefined;
-  const editionDeadline =
-    limitedCollection?.endAt || limitedEdition?.releaseEnd;
-  const editionClosed = Boolean(
-    limitedEdition &&
-    (["closed", "archived"].includes(limitedEdition.status) ||
-      (editionDeadline && Date.now() >= Date.parse(editionDeadline))),
-  );
-  const editionRemaining = limitedEdition
-    ? limitedEdition.units.filter((unit) => unit.status === "available").length
-    : 0;
   const linked = international.products.find(
     (item) => item.id === product.fourthwallProductId,
   );
@@ -267,9 +244,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const productSavings = baseSale.discountAmountMinor * quantity;
   const totalSavings = productSavings + shippingSavings;
   const orderTotal = pricing.lineTotalCents + shipping;
-  const maximum = limitedEdition
-    ? 1
-    : Math.max(
+  const maximum = Math.max(
         1,
         Math.min(
           product.maxPerUser || 1,
@@ -283,8 +258,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       : true;
   const canAdd =
     !sold &&
-    !editionClosed &&
-    (!limitedEdition || editionRemaining > 0) &&
+
     product.available &&
     hasPurchasableConfiguration &&
     pricing.unitPriceCents > 0 &&
@@ -335,13 +309,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
         displayCurrency: "TRY",
         quantity,
         maxQuantity: maximum,
-        metadata: limitedEdition
-          ? {
-              limitedCollectionId: limitedCollection?.id,
-              limitedEditionId: limitedEdition.id,
-              editionSize: limitedEdition.editionSize,
-            }
-          : undefined,
         configurationKey: capabilities.isArtPrint
           ? getPrintConfigurationKey(size!.id, framing)
           : selectedColor?.id || "standard",
@@ -466,34 +433,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
             <h1>{product.name}</h1>
             {!preview && shortDescription && (
               <p className="print-story-detail__intro">{shortDescription}</p>
-            )}
-            {!preview && limitedEdition && (
-              <aside className="limited-edition-context">
-                <p className="eyebrow">LIMITED EDITION</p>
-                <h2>Edition of {limitedEdition.editionSize}</h2>
-                <p>
-                  {editionClosed
-                    ? "Edition closed"
-                    : editionRemaining
-                      ? "Available during this limited release"
-                      : "Sold out"}
-                </p>
-                <p>
-                  Digitally signed by Aida. Your unique edition number is
-                  assigned after purchase and recorded as part of this limited
-                  release.
-                </p>
-                {editionDeadline && !editionClosed && (
-                  <small>
-                    Available until{" "}
-                    {new Intl.DateTimeFormat(locale, {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    }).format(new Date(editionDeadline))}
-                  </small>
-                )}
-              </aside>
             )}
             {preview ? (drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale}
                 country={destination?.countryCode} />) : <div className="print-story-detail__purchase-intro">
@@ -930,8 +869,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   countryCode={destination.countryCode}
                   locale={locale}
                   purchaseLocked={Boolean(drop)}
-                  maxQuantity={limitedEdition ? 1 : 99}
-                  limitedEditionSlug={limitedEdition?.slug}
                   onMediaChange={(media) =>
                     setInternationalMedia({ ...media, productId: product.id })
                   }

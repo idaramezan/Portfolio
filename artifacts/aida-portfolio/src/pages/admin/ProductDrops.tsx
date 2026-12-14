@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import AdminLayout from "@/components/admin/AdminLayout";
 import ProductDropInterests, { type DropInterest } from "@/components/admin/ProductDropInterests";
 import { useShopSettings } from "@/hooks/use-shop-settings";
@@ -18,7 +19,7 @@ async function request(path = "", body?: unknown) {
   return result;
 }
 
-export default function ProductDrops() {
+export default function ProductDrops({ allInterests = false }: { allInterests?: boolean }) {
   const { printProducts } = useShopSettings();
   const [drops, setDrops] = useState<ProductDrop[]>([]);
   const [draft, setDraft] = useState(blank);
@@ -36,13 +37,19 @@ export default function ProductDrops() {
   useEffect(() => {
     let active = true;
     setInterests([]);
-    if (draft.id) void request(`/${draft.id}/interests`)
+    if (allInterests || draft.id) void request(allInterests ? "/interests" : `/${draft.id}/interests`)
       .then((result) => { if (active) setInterests(result.interests); })
       .catch((error) => { if (active) setMessage(error.message); });
     return () => { active = false; };
-  }, [draft.id]);
+  }, [draft.id, allInterests]);
+  if (allInterests) return <AdminLayout title="Product Drops · Subscribers &amp; Interests">
+    <Link href="/admin/product-drops" className="button-link mb-4">All Drops</Link>
+    {message && <p role="alert">{message}</p>}
+    <ProductDropInterests interests={interests} products={printProducts.filter((product) => drops.some((drop) => drop.product_ids.includes(product.id)))} />
+  </AdminLayout>;
   return (
     <AdminLayout title="Product Drops">
+      <Link href="/admin/product-drops/interests" className="button-link mb-4">Subscribers &amp; Interests</Link>
       <p className="mb-4">Drops restrict purchases on Aeda Art only. Cancelled drops keep assigned products locked. Manage any separate Fourthwall storefront availability on Fourthwall.</p>
       <button className="button-link" onClick={() => setDraft(blank)}>Create Product Drop</button>
       <ul className="my-4 space-y-2">

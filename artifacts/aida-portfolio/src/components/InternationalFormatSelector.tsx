@@ -3,7 +3,6 @@ import { Check, Minus, Plus } from "lucide-react";
 import type { InternationalProduct } from "@/lib/fourthwall";
 import {
   addFourthwallCartItem,
-  loadFourthwallCart,
 } from "@/lib/fourthwall-cart";
 import {
   getDefaultFourthwallFormat,
@@ -84,7 +83,6 @@ export default function InternationalFormatSelector({
   onMediaChange,
   purchaseLocked = false,
   maxQuantity = 99,
-  limitedEditionSlug,
 }: {
   product: ManagedProduct;
   catalogue: InternationalProduct[];
@@ -94,7 +92,6 @@ export default function InternationalFormatSelector({
   onMediaChange?: (media: SelectedFourthwallMedia) => void;
   purchaseLocked?: boolean;
   maxQuantity?: number;
-  limitedEditionSlug?: string;
 }) {
   const text = words[locale];
   const { toast } = useToast();
@@ -172,22 +169,6 @@ export default function InternationalFormatSelector({
     setBusy(true);
     setError("");
     try {
-      if (limitedEditionSlug) {
-        const reservation = await fetch(
-          `/api/limited-editions/${encodeURIComponent(limitedEditionSlug)}/reserve`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              basketId: loadFourthwallCart().cartId || undefined,
-              fourthwallProductId: selected.product.id,
-            }),
-          },
-        );
-        const reservationData = await reservation.json();
-        if (!reservation.ok)
-          throw new Error(reservationData.error || text.error);
-      }
       await addFourthwallCartItem({
         id: `fourthwall-${selected.product.id}-${fourthwallVariant.id}`,
         variantId: fourthwallVariant.id,

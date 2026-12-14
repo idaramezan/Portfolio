@@ -133,43 +133,6 @@ export default function UnifiedShop({
   const [now, setNow] = useState(Date.now());
   const local = destination?.countryCode === "TR";
 
-  const currentMail = settings.mailClubEnabled
-    ? settings.mailClubEditions.find((edition) => {
-        const start = edition.availabilityStart
-          ? Date.parse(edition.availabilityStart)
-          : 0;
-        const end = edition.availabilityEnd
-          ? Date.parse(edition.availabilityEnd)
-          : Infinity;
-        return (
-          edition.current &&
-          edition.enabled &&
-          edition.status === "published" &&
-          edition.stock > 0 &&
-          now >= start &&
-          now < end
-        );
-      })
-    : undefined;
-  const merch = international.products.filter(
-    (product) =>
-      settings.animationMerchProductIds.includes(product.id) &&
-      ((product.available && product.externalUrl) || product.releasePreview),
-  );
-  const categories = useMemo(() => {
-    const values: Category[] = ["prints"];
-    if (local) {
-      if (currentMail) values.push("mail-club");
-    }
-    if (merch.length) values.push("animation-merch");
-    return values;
-  }, [local, currentMail, merch.length]);
-  const requested = new URLSearchParams(search).get(
-    "category",
-  ) as Category | null;
-  const category: Category =
-    requested && categories.includes(requested) ? requested : "prints";
-
   usePageMeta(
     locale === "tr"
       ? "Atölyeyi keşfet | Aeda Art"
@@ -182,30 +145,6 @@ export default function UnifiedShop({
       metadata: { countryCode: destination?.countryCode || "unknown" },
     });
   }, []);
-  useEffect(() => {
-    if (!currentMail?.availabilityEnd) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [currentMail?.availabilityEnd]);
-  useEffect(() => {
-    if (destinationLoading || international.loading) return;
-    if (requested && !categories.includes(requested))
-      navigate("/shop?category=prints", { replace: true });
-  }, [
-    categories,
-    destinationLoading,
-    international.loading,
-    navigate,
-    requested,
-  ]);
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
-    });
-  }, [category]);
-
   if (!destination) {
     return (
       <main className="unified-shop">
@@ -220,62 +159,9 @@ export default function UnifiedShop({
     );
   }
 
-  const intro = t.categories[category];
-  const add = (item: Parameters<typeof addItemToCart>[0], max: number) => {
-    const result = addItemToCart(item, max, "TR");
-    toast({
-      title: result.ok ? t.added : result.reason || t.empty,
-      description: result.ok ? item.title : undefined,
-      duration: 3000,
-      className: result.ok
-        ? "border-green/30 bg-[#edf6ed] text-ink"
-        : undefined,
-    });
-  };
-
   return (
     <main className="unified-shop">
-      {category === "prints" ? (
-        <header className="catalog-title section-shell">
-          <h1>{locale === "tr" ? "Sınırlı Baskılar" : "Limited Prints"}</h1>
-        </header>
-      ) : (
-        <>
-          <header className="section-shell unified-shop__header">
-            <p className="eyebrow">{t.heroEye}</p>
-            <h1>{t.heroTitle}</h1>
-            <p>{t.heroBody}</p>
-            <DestinationControl compact />
-          </header>
-          <div className="unified-shop__rail-wrap">
-            <nav
-              className="section-shell unified-shop__filters"
-              aria-label={
-                locale === "tr" ? "Mağaza kategorileri" : "Shop categories"
-              }
-            >
-              {categories.map((value) => (
-                <button
-                  ref={category === value ? activeRef : undefined}
-                  type="button"
-                  key={value}
-                  onClick={() => navigate(`/shop?category=${value}`)}
-                  aria-current={category === value ? "page" : undefined}
-                >
-                  {t.labels[value]}
-                </button>
-              ))}
-            </nav>
-          </div>
-          <section className="section-shell unified-shop__collection-intro">
-            <p className="eyebrow">{intro[0]}</p>
-            <h2>{intro[1]}</h2>
-            <p>{intro[2]}</p>
-          </section>
-        </>
-      )}
-
-      {category === "prints" && (
+      <header className="catalog-title section-shell"><h1>{locale === "tr" ? "Baskılar ve Ürünler" : "Prints & Goods"}</h1></header>
         <ProductCatalogue
           products={settings.printProducts
             .filter(
@@ -292,7 +178,6 @@ export default function UnifiedShop({
           externalProducts={international.products.filter(
             (product) =>
               !local &&
-              !settings.animationMerchProductIds.includes(product.id) &&
               !settings.limitedEditionGroups.some((group) =>
                 group.units.some(
                   (unit) => unit.fourthwallProductId === product.id,
@@ -307,109 +192,6 @@ export default function UnifiedShop({
               ),
           )}
         />
-      )}
-      {category === "mail-club" && currentMail && (
-        <section className="commerce-feature commerce-feature--mail section-shell unified-shop__mail">
-          <img
-            src={currentMail.coverImage}
-            alt={
-              locale === "tr" && currentMail.altTextTr
-                ? currentMail.altTextTr
-                : currentMail.altText
-            }
-          />
-          <div className="commerce-feature__panel">
-            <p className="eyebrow">{currentMail.monthYear}</p>
-            <h2>
-              {locale === "tr" && currentMail.titleTr
-                ? currentMail.titleTr
-                : currentMail.title}
-            </h2>
-            <p>
-              {locale === "tr" && currentMail.descriptionTr
-                ? currentMail.descriptionTr
-                : currentMail.description}
-            </p>
-            <p>{t.mailOnce}</p>
-            <MailCountdown
-              end={currentMail.availabilityEnd}
-              now={now}
-              text={t}
-            />
-            <div className="mail-club-price-block">
-              <ProductPrice
-                regularPriceMinor={currentMail.priceMinor}
-                currency="TRY"
-                sale={currentMail.sale}
-                presentation="mail-club"
-              />
-              <p>{t.mailShipping}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                add(
-                  {
-                    id: `mail-club-${currentMail.id}`,
-                    productId: currentMail.id,
-                    kind: "mail-club",
-                    title: currentMail.title,
-                    imageUrl: currentMail.coverImage,
-                    priceUsdCents: currentMail.priceMinor,
-                    canonicalCurrency: "TRY",
-                    canonicalPriceMinor: currentMail.priceMinor,
-                    quantity: 1,
-                    metadata: {
-                      editionTitle: currentMail.title,
-                      editionMonth: currentMail.monthYear,
-                    },
-                  },
-                  currentMail.stock,
-                )
-              }
-            >
-              {t.mailAdd}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {category === "animation-merch" && (
-        <section className="section-shell unified-shop__catalog">
-          <div className="shop-merch-grid">
-            {merch.map((product) => (
-              <a
-                key={product.id}
-                href={`/shop/fourthwall/${product.slug}`}
-                className="shop-merch-card"
-                aria-label={`${product.name}, ${t.external}`}
-                onClick={() =>
-                  trackAnalytics("animation_merch_clicked", {
-                    entityId: product.id,
-                    metadata: {
-                      locale,
-                      shippingCountry: destination?.countryCode || "unknown",
-                    },
-                  })
-                }
-              >
-                <img
-                  src={product.primaryImage?.url}
-                  alt={product.primaryImage?.alt || product.name}
-                  loading="lazy"
-                />
-                <div>
-                  <h3>{product.name}</h3>
-                  <span>{product.releasePreview ? (locale === "tr" ? "Yakında satışta" : "Coming soon") : product.price.formatted}</span>
-                </div>
-                <p>
-                  {t.labels["animation-merch"]} · {t.external} →
-                </p>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }
@@ -536,31 +318,5 @@ function ProductCatalogue({
         <p className="unified-shop__empty">{empty}</p>
       )}
     </section>
-  );
-}
-
-function MailCountdown({
-  end,
-  now,
-  text,
-}: {
-  end?: string;
-  now: number;
-  text: typeof copy.en | typeof copy.tr;
-}) {
-  if (!end) return null;
-  const remaining = Math.max(0, Date.parse(end) - now);
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
-  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-  return (
-    <div className="mail-club-countdown">
-      <span>{text.availableFor}</span>
-      <strong>
-        {String(days).padStart(2, "0")} {text.days} ·{" "}
-        {String(hours).padStart(2, "0")} {text.hours} ·{" "}
-        {String(minutes).padStart(2, "0")} {text.minutes}
-      </strong>
-    </div>
   );
 }

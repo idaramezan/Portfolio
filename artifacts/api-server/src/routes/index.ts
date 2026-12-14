@@ -13,47 +13,35 @@ router.use(healthRouter);
 if (process.env.DATABASE_URL) {
   const [
     { default: artworksRouter },
-    { default: eventsRouter },
     { default: newsletterRouter },
-    { default: analyticsRouter },
     { default: shopSettingsRouter },
     { default: productMediaRouter },
     { default: productImagesRouter },
     { default: ordersRouter },
-    { default: stickerDropRouter },
     { default: checkoutRouter, adminCheckoutRouter },
     { default: enquiriesRouter },
-    { default: limitedEditionsRouter },
   ] = await Promise.all([
     import("./artworks"),
-    import("./events"),
     import("./newsletter"),
-    import("./analytics"),
     import("./shop-settings"),
     import("./product-media"),
     import("./product-images"),
     import("./orders"),
-    import("./sticker-drop"),
     import("./checkout"),
     import("./enquiries"),
-    import("./limited-editions"),
   ]);
   router.use("/artworks", artworksRouter);
-  router.use("/events", eventsRouter);
   router.use("/newsletter", newsletterRouter);
-  router.use("/analytics", analyticsRouter);
   router.use(shopSettingsRouter);
   router.use(productImagesRouter);
   router.use("/admin", productMediaRouter);
   router.use("/admin/orders", ordersRouter);
-  router.use(stickerDropRouter);
   router.use("/checkout", checkoutRouter);
   router.use("/admin/checkout", adminCheckoutRouter);
   router.use(enquiriesRouter);
-  router.use(limitedEditionsRouter);
 } else {
   router.use(
-    ["/artworks", "/events", "/newsletter", "/product-images"],
+    ["/artworks", "/newsletter", "/product-images"],
     (_request, response) =>
       response
         .status(503)

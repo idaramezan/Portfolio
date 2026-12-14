@@ -990,7 +990,7 @@ export default function ProductEditor({
                   <option value="mug">Mug</option>
                   <option value="print">Print</option>
                   <option value="sticker">Sticker</option>
-                  <option value="aceo">ACEO</option>
+                  {draft.category === "aceo" && <option value="aceo" disabled>Legacy ACEO</option>}
                 </select>
               </label>
             )}

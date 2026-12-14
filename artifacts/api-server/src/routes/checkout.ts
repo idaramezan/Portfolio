@@ -287,6 +287,10 @@ async function calculate(body: any) {
     originalQuantity = 0;
   const seenOriginals = new Set<string>();
   for (const input of requested) {
+    if (["aceo", "mail-club", "custom-palette", "ready-palette"].includes(input.kind))
+      throw new Error("This product is no longer sold. Remove it from your basket to continue.");
+    if (input.selectedOptions?.limitedEditionId || input.metadata?.limitedEditionId)
+      throw new Error("This legacy edition is no longer sold. Remove it from your basket to continue.");
     const quantity = Number(input.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20)
       throw new Error("A basket quantity is invalid.");
@@ -913,109 +917,6 @@ publicRouter.get("/orders/:number", limited, async (req, res) => {
     return res.status(500).json({ error: "Order could not be loaded" });
   }
 });
-publicRouter.get("/events/:id", limited, async (req, res) => {
-  await ensureSchema();
-  const result = await pool.query(
-    "SELECT id,title_en,title_tr,event_start_at,timezone,location_text_en,location_text_tr,audience,total_capacity,status,enabled,display_end_at FROM event_banner_config WHERE id=$1",
-    [req.params.id],
-  );
-  if (!result.rows[0])
-    return res.status(404).json({ error: "Event not found" });
-  return res.json(result.rows[0]);
-});
-publicRouter.post("/events/:id/applications", limited, async (req, res) => {
-  try {
-    await ensureSchema();
-    const b = req.body || {},
-      fullName = clean(b.fullName, 120),
-      email = clean(b.email, 254).toLowerCase(),
-      phone = clean(b.phone, 20),
-      age = Number(b.age);
-    if (
-      !fullName ||
-      !emailValid(email) ||
-      !phoneValid(phone) ||
-      !Number.isInteger(age) ||
-      age < 16 ||
-      age > 100 ||
-      !b.consent ||
-      !clean(b.eligibilityResponse, 40)
-    )
-      return res
-        .status(400)
-        .json({ error: "Complete all required application fields." });
-    const event = (
-      await pool.query("SELECT * FROM event_banner_config WHERE id=$1", [
-        req.params.id,
-      ])
-    ).rows[0];
-    if (
-      !event ||
-      !event.enabled ||
-      !["active", "scheduled", "booking_open"].includes(event.status) ||
-      (event.booking_open_at && new Date(event.booking_open_at) > new Date()) ||
-      new Date(
-        event.booking_close_at || event.display_end_at || event.event_start_at,
-      ) <= new Date() ||
-      new Date(event.event_start_at) <= new Date()
-    )
-      return res
-        .status(409)
-        .json({ error: "Applications for this event are closed." });
-    if (
-      event.audience === "girls_only" &&
-      b.eligibilityResponse !== "women_only"
-    )
-      return res.status(400).json({
-        error:
-          "Please confirm that you meet this event’s stated eligibility requirement.",
-      });
-    const seq = await pool.query(
-        "SELECT nextval('event_application_number_seq') value",
-      ),
-      number = `EV-${new Date().getFullYear()}-${String(seq.rows[0].value).padStart(6, "0")}`,
-      id = randomUUID();
-    await pool.query(
-      `INSERT INTO event_applications(id,application_number,event_id,full_name,age,eligibility_response,email,phone,status,registration_status,attendance_status,customer_language,consent_version,consent_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'pending','pending','unknown',$9,'event-v1',NOW())`,
-      [
-        id,
-        number,
-        event.id,
-        fullName,
-        age,
-        b.eligibilityResponse,
-        email,
-        phone,
-        b.language === "tr" ? "tr" : "en",
-      ],
-    );
-    void sendEmail({
-      to: email,
-      subject: "We received your event application",
-      html: emailShell(
-        `<h1>Your application has been received</h1><p><strong>${escapeHtml(number)}</strong> is currently pending. Submission does not guarantee a place.</p><p>Aida will review it and contact you when your place is confirmed.</p>`,
-      ),
-    }).catch(() => {});
-    void sendEmail({
-      to: process.env.EVENT_NOTIFICATION_EMAIL || OWNER_EMAIL,
-      subject: `New event applicant — ${number}`,
-      html: emailShell(
-        `<h1>New event application</h1><p>${escapeHtml(fullName)} · age ${age} · ${escapeHtml(email)} · ${escapeHtml(phone)}</p><p>Event: ${escapeHtml(event.title_en)}</p>`,
-      ),
-    }).catch(() => {});
-    return res
-      .status(201)
-      .json({ applicationNumber: number, status: "pending" });
-  } catch (error) {
-    return res.status(400).json({
-      error:
-        error instanceof Error
-          ? error.message
-          : "Application could not be submitted.",
-    });
-  }
-});
-
 adminCheckoutRouter.use(requireAdmin);
 adminCheckoutRouter.get("/discount-codes", async (_req, res) => {
   await ensureSchema();
@@ -1248,82 +1149,6 @@ adminCheckoutRouter.get("/bank", async (_req, res) => {
     ).rows,
   });
 });
-adminCheckoutRouter.get("/event-applications", async (_req, res) => {
-  await ensureSchema();
-  const result = await pool.query(
-    "SELECT * FROM event_applications ORDER BY created_at DESC",
-  );
-  res.json({ applications: result.rows });
-});
-adminCheckoutRouter.patch(
-  "/event-applications/:id/status",
-  async (req, res) => {
-    await ensureSchema();
-    const next = clean(req.body?.status, 20);
-    if (
-      ![
-        "pending",
-        "accepted",
-        "waitlisted",
-        "rejected",
-        "cancelled",
-        "attended",
-      ].includes(next)
-    )
-      return res.status(400).json({ error: "Invalid application status" });
-    const current = (
-      await pool.query(
-        "SELECT a.*,e.total_capacity,e.title_en FROM event_applications a JOIN event_banner_config e ON e.id=a.event_id WHERE a.id=$1",
-        [req.params.id],
-      )
-    ).rows[0];
-    if (!current)
-      return res.status(404).json({ error: "Application not found" });
-    if (next === "accepted" && current.status !== "accepted") {
-      const accepted = Number(
-        (
-          await pool.query(
-            "SELECT COUNT(*) count FROM event_applications WHERE event_id=$1 AND status IN ('accepted','attended')",
-            [current.event_id],
-          )
-        ).rows[0].count,
-      );
-      const legacy = Number(
-        (
-          await pool.query(
-            "SELECT COALESCE(SUM(seat_count),0) count FROM newsletter_event_interests WHERE campaign_id=$1 AND reservation_status IN ('confirmed','attended')",
-            [current.event_id],
-          )
-        ).rows[0].count,
-      );
-      if (
-        accepted + legacy >= current.total_capacity &&
-        !req.body?.overrideCapacity
-      )
-        return res.status(409).json({
-          error:
-            "Event capacity is full. Confirm an authorised override to continue.",
-        });
-    }
-    const result = await pool.query(
-      `UPDATE event_applications SET status=$1,registration_status=CASE WHEN $1 IN ('accepted','attended') THEN 'approved' ELSE $1 END,attendance_status=CASE WHEN $1='attended' THEN 'attended' ELSE attendance_status END,attended_at=CASE WHEN $1='attended' THEN NOW() ELSE attended_at END,admin_note=$2,updated_at=NOW(),accepted_at=CASE WHEN $1='accepted' THEN NOW() ELSE accepted_at END,rejected_at=CASE WHEN $1='rejected' THEN NOW() ELSE rejected_at END,cancelled_at=CASE WHEN $1='cancelled' THEN NOW() ELSE cancelled_at END WHERE id=$3 RETURNING *`,
-      [next, clean(req.body?.adminNote, 1000) || null, req.params.id],
-    );
-    const application = result.rows[0];
-    if (
-      application.status !== current.status &&
-      ["accepted", "waitlisted", "rejected"].includes(next)
-    )
-      void sendEmail({
-        to: application.email,
-        subject: `Your event application is ${next}`,
-        html: emailShell(
-          `<h1>Application ${escapeHtml(next)}</h1><p>Your application <strong>${escapeHtml(application.application_number)}</strong> for ${escapeHtml(current.title_en)} is now ${escapeHtml(next)}.</p>`,
-        ),
-      }).catch(() => {});
-    return res.json({ application });
-  },
-);
 adminCheckoutRouter.put("/bank/:currency", async (req, res) => {
   const currency = req.params.currency === "USD" ? "USD" : "TRY";
   await ensureSchema();

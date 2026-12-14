@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import Dashboard from "@/pages/admin/Dashboard";
 import Catalog from "@/pages/admin/Catalog";
 import ProductEditor from "@/pages/admin/ProductEditor";
 import Inventory from "@/pages/admin/Inventory";
@@ -10,23 +9,14 @@ import Orders from "@/pages/admin/Orders";
 import Subscribers from "@/pages/admin/Subscribers";
 import CampaignComposer from "@/pages/admin/CampaignComposer";
 import FeaturedStudioLetter from "@/pages/admin/FeaturedStudioLetter";
-import EventRegistrations from "@/pages/admin/EventRegistrations";
-import EventBanner from "@/pages/admin/EventBanner";
-import EventsAdmin, { EventReviewsAdmin } from "@/pages/admin/Events";
-import Analytics from "@/pages/admin/Analytics";
 import DiscountCodes from "@/pages/admin/DiscountCodes";
-import { StickerDropEditor, StickerDropList } from "@/pages/admin/StickerDrop";
 import { hydrateShopSettingsFromServer } from "@/lib/store";
-import CommerceCollections from "@/pages/admin/CommerceCollections";
 import ProductDrops from "@/pages/admin/ProductDrops";
 import ProductRelations from "@/pages/admin/ProductRelations";
 import FourthwallCatalog from "@/pages/admin/FourthwallCatalog";
-import PaletteEditor from "@/pages/admin/PaletteEditor";
 import PortfolioContent from "@/pages/admin/PortfolioContent";
 import Enquiries from "@/pages/admin/Enquiries";
 import HomepageContentAdmin from "@/pages/admin/HomepageContent";
-import WeeklyLimitedCollections from "@/pages/admin/WeeklyLimitedCollections";
-import ArtErasAdmin from "@/pages/admin/ArtEras";
 import HomepageSettings from "@/pages/admin/HomepageSettings";
 
 const USER = "thisisme";
@@ -144,21 +134,11 @@ export default function Admin() {
   if (location === "/admin/originals") return <Catalog kind="originals" />;
   if (location === "/admin/prints") return <Catalog kind="prints" />;
   if (location === "/admin/product-drops") return <ProductDrops />;
+  if (location === "/admin/product-drops/interests") return <ProductDrops allInterests />;
   if (location === "/admin/product-relations") return <ProductRelations />;
   if (location === "/admin/print-catalog") return <FourthwallCatalog />;
-  if (location === "/admin/art-eras") return <ArtErasAdmin />;
   if (location === "/admin/products") return <Catalog kind="prints" />;
   if (location === "/admin/inventory") return <Inventory />;
-  const paletteEditor = location.match(/^\/admin\/palettes\/(new|[^/]+)$/);
-  if (paletteEditor) return <PaletteEditor id={paletteEditor[1]} />;
-  if (location === "/admin/palettes")
-    return <CommerceCollections section="palettes" />;
-  if (location === "/admin/mail-club")
-    return <CommerceCollections section="mail-club" />;
-  if (location === "/admin/animation-merch")
-    return <CommerceCollections section="animation-merch" />;
-  if (location === "/admin/weekly-limited-collections")
-    return <WeeklyLimitedCollections />;
   if (location === "/admin/site-content/homepage")
     return <HomepageContentAdmin />;
   if (location === "/admin/site-content/homepage-settings")
@@ -171,25 +151,11 @@ export default function Admin() {
   if (location === "/admin/subscribers/compose") return <CampaignComposer />;
   if (location === "/admin/subscribers/featured-letter")
     return <FeaturedStudioLetter />;
-  if (location === "/admin/events/painting-day") return <EventRegistrations />;
-  if (location === "/admin/events/reviews") return <EventReviewsAdmin />;
-  const eventEditor = location.match(/^\/admin\/events\/([^/]+)$/);
-  if (eventEditor) return <EventsAdmin eventId={eventEditor[1]} />;
-  if (location === "/admin/events") return <EventsAdmin />;
-  if (location === "/admin/marketing/event-banner") return <EventBanner />;
-  if (location === "/admin/sticker-drop") return <StickerDropList />;
-  const stickerDrop = location.match(/^\/admin\/sticker-drop\/(new|[^/]+)$/);
-  if (stickerDrop) return <StickerDropEditor id={stickerDrop[1]} />;
-  if (
-    location === "/admin/analytics" ||
-    location.startsWith("/admin/analytics/")
-  )
-    return <Analytics />;
   if (location === "/admin/subscribers") return <Subscribers />;
   if (location === "/admin/media") return <Media />;
   const setting = location.match(
     /^\/admin\/settings\/(whatsapp|currency|fourthwall|links|site)$/,
   );
   if (setting) return <SettingsPage section={setting[1] as any} />;
-  return <Dashboard />;
+  return <Orders />;
 }

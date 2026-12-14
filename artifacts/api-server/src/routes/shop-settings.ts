@@ -253,9 +253,9 @@ router.get("/admin/product-drops", requireAdmin, async (_request, response) => {
   return response.json({ drops: result.rows });
 });
 
-router.get("/admin/product-drops/:id/interests", requireAdmin, async (request, response) => {
+router.get(["/admin/product-drops/interests", "/admin/product-drops/:id/interests"], requireAdmin, async (request, response) => {
   const result = await pool.query(
-    `SELECT i.email, r.product_id, r.product_title, coalesce(r.drop_name,d.name) AS drop_name,
+    `SELECT i.email, i.drop_id, r.product_id, r.product_title, r.image_url, coalesce(r.drop_name,d.name) AS drop_name,
        r.format,r.country,r.admin_status,r.new_subscriber,
        coalesce(r.subscribed_at,i.subscribed_at) AS subscribed_at,
        CASE WHEN i.delivery_status IN ('sending', 'failed') AND i.first_attempt_at <= now()-interval '20 hours'
@@ -265,8 +265,8 @@ router.get("/admin/product-drops/:id/interests", requireAdmin, async (request, r
        FROM product_drop_interests i LEFT JOIN newsletter_subscribers s ON s.email=i.email
        JOIN product_drops d ON d.id=i.drop_id
        LEFT JOIN product_drop_registrations r ON r.drop_id=i.drop_id AND r.email=i.email
-       WHERE i.drop_id=$1 ORDER BY coalesce(r.subscribed_at,i.subscribed_at) DESC`,
-    [request.params.id],
+       WHERE ($1::uuid IS NULL OR i.drop_id=$1) ORDER BY coalesce(r.subscribed_at,i.subscribed_at) DESC`,
+    [request.params.id || null],
   );
   response.setHeader("Cache-Control", "no-store");
   return response.json({ interests: result.rows });
