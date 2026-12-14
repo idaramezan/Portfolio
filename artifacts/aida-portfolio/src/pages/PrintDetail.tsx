@@ -1,3 +1,4 @@
+import { printPreviewImages } from "@/lib/print-preview-images";
 import { useEffect, useMemo, useRef, useState } from "react";
 import MobilePurchaseBar from "@/components/MobilePurchaseBar";
 import { Link, useRoute } from "wouter";
@@ -175,12 +176,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
         <Link href={defaultBack} className="button-link print-story-detail__back">{c.backPrints}</Link>
         <div className="print-story-detail__layout">
           <div className="print-story-detail__media">
-            <ProductImageLightbox images={[...new Set([
-              product.imageUrl,
-              ...(isTürkiye
-                ? product.galleryImagesTurkiye ?? product.galleryImages ?? []
-                : product.galleryImagesInternational ?? product.galleryImages ?? []),
-            ])].filter(Boolean).map((src) => ({ src, alt: product.altText || product.name }))} />
+            <ProductImageLightbox images={printPreviewImages(product, isTürkiye, international.products.find((entry) => entry.id === product.fourthwallProductId))
+              .map((src) => ({ src, alt: product.altText || product.name }))} />
           </div>
           <article className="print-story-detail__story">
             <h1>{product.name}</h1>

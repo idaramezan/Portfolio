@@ -16,6 +16,9 @@ export default function EditorialProductCard({
   onNavigate,
   imagePosition = "center center",
   imagePriority = false,
+  catalogImage = false,
+  imageEager = false,
+  imageFallbacks,
   external = false,
 }: {
   image?: string;
@@ -30,6 +33,9 @@ export default function EditorialProductCard({
   onNavigate?: () => void;
   imagePosition?: string;
   imagePriority?: boolean;
+  catalogImage?: boolean;
+  imageEager?: boolean;
+  imageFallbacks?: string[];
   external?: boolean;
 }) {
   const content = (
@@ -37,7 +43,12 @@ export default function EditorialProductCard({
       <span className="editorial-product-card__media">
         {image ? (
           <ProgressiveImage
+            key={image}
             src={image}
+            immediate={catalogImage}
+            eager={imageEager}
+            fallbackSources={imageFallbacks}
+            sizes={catalogImage ? "(max-width: 767px) 50vw, (max-width: 1023px) 50vw, (max-width: 1440px) 33vw, 432px" : undefined}
             alt={alt}
             style={{ objectPosition: imagePosition }}
             priority={imagePriority}

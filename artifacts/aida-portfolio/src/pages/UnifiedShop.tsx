@@ -1,3 +1,4 @@
+import { printPreviewImages } from "@/lib/print-preview-images";
 import "./prints-catalog.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -288,15 +289,20 @@ function ProductCatalogue({
               ) : (
                 presentation.externalPrice || undefined
               );
+            const selectedSource = !local ? cardVariant?.product : undefined;
+            const images = selectedSource && (!linked || selectedSource.id !== linked.id || product.category === "tshirt")
+              ? [...new Set([cardVariant?.product?.primaryImage?.url, ...selectedSource.images.map((image) => image.url)].filter((url): url is string => Boolean(url)))]
+              : printPreviewImages(product, local, selectedSource || linked);
             return (
               <EditorialProductCard
                 key={product.id}
                 href={href}
-                image={
-                  (local ? product.imageUrl : cardVariant?.product?.primaryImage?.url) || linked?.primaryImage?.url || product.imageUrl
-                }
+                image={images[0]}
+                imageFallbacks={images.slice(1)}
+                catalogImage
+                imageEager={index < 3}
                 alt={product.altText || product.name}
-                imagePriority={index < 3}
+                imagePriority={index < 2}
                 title={product.name}
                 price={product.releasePreview || releases.find(product.id) ? undefined : price}
                 metadata=""
@@ -311,7 +317,7 @@ function ProductCatalogue({
             );
           })}
           {availableExternal.map((product, index) => (
-            <InternationalProductCard key={product.id} product={product} showMetadata={false} imagePriority={available.length + index < 3} />
+            <InternationalProductCard key={product.id} product={product} showMetadata={false} imagePriority={available.length + index < 2} imageEager={available.length + index < 3} />
           ))}
           </div>
         </section>
@@ -319,10 +325,17 @@ function ProductCatalogue({
       {upcoming.length > 0 && <section>
         <h2>{locale === "tr" ? "Yaklaşan satışlar" : "Upcoming Drops"}</h2>
         <div className="prints-catalog__grid">
-          {upcoming.map((product, index) => <EditorialProductCard key={product.id}
-            href={`/shop/prints/${product.slug || product.id}`}
-            image={international.products.find((entry) => entry.id === product.fourthwallProductId)?.primaryImage?.url || product.imageUrl} imagePriority={!available.length && !availableExternal.length && index < 3} alt={product.altText || product.name} title={product.name}
-            metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />)}
+          {upcoming.map((product, index) => {
+            const linked = international.products.find((entry) => entry.id === product.fourthwallProductId);
+            const images = printPreviewImages(product, local, linked);
+            const firstSection = !available.length && !availableExternal.length;
+            return <EditorialProductCard key={product.id}
+              href={`/shop/prints/${product.slug || product.id}`}
+              image={images[0]} imageFallbacks={images.slice(1)} catalogImage
+              imageEager={firstSection && index < 3} imagePriority={firstSection && index < 2}
+              alt={product.altText || product.name} title={product.name}
+              metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />;
+          })}
         </div>
       </section>}
     </div>

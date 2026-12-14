@@ -113,3 +113,12 @@
   [data-public-site] .prints-catalog h2 { font-size: 24px; }
   [data-public-site] .prints-catalog .editorial-product-card__headline > strong { font-size: 18px; line-height: 24px; }
 }
+
+[data-public-site] .prints-catalog .editorial-product-card__media {
+  animation: none;
+  background-image: none;
+}
+[data-public-site] .prints-catalog .editorial-product-card__media > img {
+  opacity: 1;
+  transition: none;
+}

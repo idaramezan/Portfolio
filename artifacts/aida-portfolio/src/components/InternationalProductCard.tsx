@@ -5,10 +5,12 @@ import { trackAnalytics } from "@/lib/analytics";
 export default function InternationalProductCard({
   product,
   imagePriority = false,
+  imageEager = false,
   showMetadata = true,
 }: {
   product: InternationalProduct;
   imagePriority?: boolean;
+  imageEager?: boolean;
   showMetadata?: boolean;
   compact?: boolean;
 }) {
@@ -18,6 +20,9 @@ export default function InternationalProductCard({
   return (
     <EditorialProductCard
       href={`/shop/fourthwall/${product.slug}`}
+      catalogImage={!showMetadata}
+      imageEager={imageEager}
+      imageFallbacks={product.images.slice(1).map((image) => image.url)}
       imagePriority={imagePriority}
       image={product.primaryImage?.url}
       alt={product.primaryImage?.alt || product.name}
