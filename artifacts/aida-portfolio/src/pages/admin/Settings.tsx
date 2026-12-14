@@ -1,3 +1,5 @@
+import { Card as Surface, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "wouter";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
@@ -72,6 +74,13 @@ export default function SettingsPage({
         ) : undefined
       }
     >
+      <nav aria-label="Settings sections" className="mb-4 flex flex-wrap gap-2 border-b pb-3">
+        {([["site", "General"], ["links", "Links & social"], ["fourthwall", "Fourthwall"], ["whatsapp", "WhatsApp"], ["currency", "Currency"]] as const).map(([key, label]) =>
+          <Button asChild key={key} size="sm" variant={section === key ? "secondary" : "ghost"}>
+            <Link href={`/admin/settings/${key}`} aria-current={section === key ? "page" : undefined}>{label}</Link>
+          </Button>,
+        )}
+      </nav>
       <p
         aria-live="polite"
         className="mb-4 min-h-5 text-sm font-semibold text-green"
@@ -292,7 +301,7 @@ export default function SettingsPage({
               value={status?.lastSuccessfulSync || "Never"}
             />
           </dl>
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               onClick={() =>
                 fetch("/api/admin/international/refresh", { method: "POST" })
@@ -401,10 +410,10 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-5 border border-ink/10 bg-paper p-5 [&_label]:block [&_label]:text-sm [&_label]:font-semibold">
-      <h2 className="text-lg font-bold">{title}</h2>
-      {children}
-    </section>
+    <Surface className="min-w-0">
+      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+      <CardContent className="space-y-4 [&_label]:block">{children}</CardContent>
+    </Surface>
   );
 }
 function Item({ label, value }: { label: string; value: string }) {

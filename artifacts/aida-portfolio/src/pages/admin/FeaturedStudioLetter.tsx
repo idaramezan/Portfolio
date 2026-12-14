@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
@@ -125,8 +126,11 @@ export default function FeaturedStudioLetter() {
   };
 
   return (
-    <AdminLayout title="Featured Newsletter">
-      <form onSubmit={submit} className="max-w-4xl space-y-6">
+    <AdminLayout title="Studio Letter" actions={<Button type="submit" form="featured-letter" disabled={saving}>{saving ? "Saving…" : "Save featured letter"}</Button>}>
+      <form id="featured-letter" onSubmit={submit} className="max-w-5xl space-y-4">
+      <Tabs defaultValue="source">
+        <TabsList><TabsTrigger value="source">Source &amp; images</TabsTrigger><TabsTrigger value="presentation">Public presentation</TabsTrigger></TabsList>
+        <TabsContent value="source" forceMount className="space-y-4 data-[state=inactive]:hidden">
         <section className="border border-ink/10 bg-paper p-5 md:p-7">
           <label className="flex items-center gap-3 font-semibold">
             <input
@@ -216,6 +220,8 @@ export default function FeaturedStudioLetter() {
           </section>
         )}
 
+        </TabsContent>
+        <TabsContent value="presentation" forceMount className="data-[state=inactive]:hidden">
         <section className="grid gap-4 border border-ink/10 bg-paper p-5 md:grid-cols-2 md:p-7">
           {[
             ["publicEyebrow", "Eyebrow"],
@@ -287,6 +293,8 @@ export default function FeaturedStudioLetter() {
             ))}
           </div>
         </section>
+        </TabsContent>
+      </Tabs>
         {error && (
           <p role="alert" className="font-semibold text-coral">
             {error}
@@ -297,9 +305,7 @@ export default function FeaturedStudioLetter() {
             {message}
           </p>
         )}
-        <Button disabled={saving} className="button-primary">
-          {saving ? "Saving…" : "Save featured letter"}
-        </Button>
+
       </form>
     </AdminLayout>
   );

@@ -1,24 +1,34 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { StatusBadge } from "@/components/admin/AdminUI";
 import { loadShopSettings, saveShopSettings } from "@/lib/store";
 export default function Inventory() {
+  const [query, setQuery] = useState("");
   const [s, setS] = useState(loadShopSettings());
   const save = (next: any) => {
     setS(next);
     saveShopSettings(next);
   };
+  const rows = s.originalProducts.filter((item) => item.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <AdminLayout title="Inventory">
       <p className="mb-5 text-sm text-ink/55">
         Manual availability controls. WhatsApp activity never changes inventory.
       </p>
-      <div className="overflow-hidden border border-ink/10 bg-paper">
-        {s.originalProducts.map((x) => (
-          <div
-            key={x.id}
-            className="grid gap-3 border-b border-ink/10 p-4 md:grid-cols-[1fr_120px_1fr] md:items-center"
-          >
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <Input className="sm:max-w-xs" aria-label="Search artwork inventory" placeholder="Search artworks" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <span className="text-xs text-muted-foreground">{rows.length} artworks</span>
+      </div>
+      <div className="rounded-lg border">
+        <Table className="min-w-[600px]">
+          <TableHeader><TableRow><TableHead>Artwork</TableHead><TableHead>Status</TableHead><TableHead>Availability actions</TableHead></TableRow></TableHeader>
+          <TableBody>
+          {!rows.length && <TableRow><TableCell colSpan={3}>No matching artworks.</TableCell></TableRow>}
+          {rows.map((x) => <TableRow key={x.id}>
+            <TableCell>
             <div className="flex items-center gap-3">
               <img src={x.imageUrl} alt="" className="h-12 w-12 object-cover" />
               <div>
@@ -26,10 +36,12 @@ export default function Inventory() {
                 <p className="text-xs text-ink/45">Original · one of one</p>
               </div>
             </div>
-            <StatusBadge status={x.status} />
+            </TableCell>
+            <TableCell><StatusBadge status={x.status} /></TableCell>
+            <TableCell>
             <div className="flex flex-wrap gap-2 md:justify-end">
               {["published", "sold_out", "archived"].map((status) => (
-                <button
+                <Button size="sm" variant="outline"
                   key={status}
                   onClick={() =>
                     save({
@@ -46,14 +58,16 @@ export default function Inventory() {
                       ),
                     })
                   }
-                  className="min-h-10 border border-ink/15 px-3 text-xs font-semibold capitalize"
+                  className="capitalize"
                 >
                   {status.replace("_", " ")}
-                </button>
+                </Button>
               ))}
             </div>
-          </div>
-        ))}
+            </TableCell>
+          </TableRow>)}
+          </TableBody>
+        </Table>
       </div>
     </AdminLayout>
   );

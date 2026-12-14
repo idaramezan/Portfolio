@@ -94,14 +94,15 @@ export default function HomepageSettings() {
       actions={<Button className="button-primary" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save settings"}</Button>}
     >
       {message && <p className="mb-5 border border-ink/15 bg-paper px-4 py-3 text-sm" role="status">{message}</p>}
-      <section className="border border-ink/10 bg-paper p-5 sm:p-7">
-        <p className="text-xs font-bold uppercase tracking-[.18em] text-coral">Current status</p>
+      <section className="mb-4 rounded-lg border bg-muted p-4">
+        <p className="text-xs font-medium text-muted-foreground">Currently live</p>
         <h2 className="mt-2 font-serif text-2xl">{status}</h2>
         <p className="mt-2 text-sm text-ink/60">The public URL remains / and homepage SEO remains unchanged.</p>
         <button className="mt-5 border border-ink/20 px-4 py-2 text-sm font-semibold" onClick={restoreDefault} disabled={saving}>Return to default homepage</button>
       </section>
 
-      <section className="mt-6 border border-ink/10 bg-paper p-5 sm:p-7">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <section className=" border border-ink/10 bg-paper p-5 sm:p-7">
         <h2 className="font-serif text-2xl">Content mode</h2>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <label className="flex cursor-pointer gap-3 border border-ink/15 p-4">
@@ -126,7 +127,7 @@ export default function HomepageSettings() {
         </div>
       </section>
 
-      <section className="mt-6 border border-ink/10 bg-paper p-5 sm:p-7">
+      <section className=" border border-ink/10 bg-paper p-5 sm:p-7">
         <h2 className="font-serif text-2xl">Publishing schedule</h2>
         <p className="mt-1 text-sm text-ink/60">Times use the site timezone: {SITE_TIME_ZONE} (UTC+3).</p>
         <label className="mt-5 flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={source.scheduleEnabled} onChange={(event) => update({ scheduleEnabled: event.target.checked })} /> Schedule this homepage mode</label>
@@ -139,6 +140,7 @@ export default function HomepageSettings() {
           </label>
         </div>
       </section>
+      </div>
     </AdminLayout>
   );
 }

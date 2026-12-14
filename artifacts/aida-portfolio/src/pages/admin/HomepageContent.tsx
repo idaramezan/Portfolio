@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -80,7 +81,13 @@ export default function HomepageContentAdmin() {
           {saveMessage}
         </p>
       )}
-      <div className="grid gap-6">
+      <Tabs defaultValue="landing">
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="landing">Hero &amp; navigation</TabsTrigger>
+          <TabsTrigger value="showcases">Artwork showcases</TabsTrigger>
+          <TabsTrigger value="studio">Studio &amp; artist</TabsTrigger>
+        </TabsList>
+        <TabsContent value="landing" forceMount className="space-y-4 data-[state=inactive]:hidden">
         <Editor title="Hero">
           <ImageField
             label="Hero image"
@@ -237,6 +244,8 @@ export default function HomepageContentAdmin() {
             }
           />
         </Editor>
+        </TabsContent>
+        <TabsContent value="showcases" forceMount className="space-y-4 data-[state=inactive]:hidden">
         <Editor title="Featured content">
           <Select
             label="Featured Animation"
@@ -289,6 +298,8 @@ export default function HomepageContentAdmin() {
             }
           />
         </Editor>
+        </TabsContent>
+        <TabsContent value="studio" forceMount className="space-y-4 data-[state=inactive]:hidden">
         <Editor title="Studio Letter">
           <ImageField
             label="Editorial image"
@@ -394,7 +405,8 @@ export default function HomepageContentAdmin() {
             }
           />
         </Editor>
-      </div>
+        </TabsContent>
+      </Tabs>
     </AdminLayout>
   );
 }

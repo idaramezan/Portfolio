@@ -180,6 +180,10 @@ export default function DiscountCodes() {
     await load();
   };
 
+  useEffect(() => {
+    if (form) document.getElementById("discount-editor")?.scrollIntoView({ block: "nearest" });
+  }, [form?.id, Boolean(form)]);
+
   return (
     <AdminLayout
       title="Discount Codes"
@@ -211,10 +215,85 @@ export default function DiscountCodes() {
           </p>
         )}
 
+        {!codes.length && !form ? (
+          <section className="border border-dashed border-ink/20 bg-paper p-10 text-center">
+            <Ticket className="mx-auto" />
+            <h2 className="mt-4 font-serif text-3xl">No discount codes yet.</h2>
+            <p className="mx-auto mt-2 max-w-lg text-ink/60">
+              Create a code when you want to offer a percentage off Türkiye shop
+              orders.
+            </p>
+            <button
+              className="admin-button mt-5"
+              onClick={() => setForm({ ...emptyForm })}
+            >
+              Create your first code
+            </button>
+          </section>
+        ) : (
+          <div className="overflow-x-auto border border-ink/10 bg-paper">
+            <Table className="w-full min-w-[760px] text-left text-sm">
+              <TableHeader>
+                <TableRow className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink/45">
+                  <TableHead className="p-4">Code</TableHead>
+                  <TableHead className="p-4">Discount</TableHead>
+                  <TableHead className="p-4">Applies to</TableHead>
+                  <TableHead className="p-4">Usage</TableHead>
+                  <TableHead className="p-4">Expiration</TableHead>
+                  <TableHead className="p-4">Status</TableHead>
+                  <TableHead className="p-4">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {codes.map((code) => (
+                  <TableRow key={code.id} className="border-b border-ink/10">
+                    <TableCell className="p-4 font-bold">{code.code}</TableCell>
+                    <TableCell className="p-4">{code.discount_percent}%</TableCell>
+                    <TableCell className="p-4">
+                      {code.scope === "products"
+                        ? `${code.product_ids?.length || 0} selected product${code.product_ids?.length === 1 ? "" : "s"}`
+                        : "Entire merchandise order"}
+                    </TableCell>
+                    <TableCell className="p-4">
+                      {code.usage_count} / {code.max_uses ?? "Unlimited"}
+                    </TableCell>
+                    <TableCell className="p-4">
+                      {code.expires_at
+                        ? new Date(code.expires_at).toLocaleDateString()
+                        : "No expiration"}
+                    </TableCell>
+                    <TableCell className="p-4">
+                      <span className="font-semibold">
+                        {effectiveStatus(code)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="p-4">
+                      <div className="flex gap-3">
+                        <button
+                          className="button-link"
+                          onClick={() => edit(code)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="button-link text-coral"
+                          aria-label={`${code.usage_count ? "Archive" : "Delete"} ${code.code}`}
+                          onClick={() => void remove(code)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
         {form && (
           <form
             onSubmit={save}
-            className="border border-ink/10 bg-paper p-5 md:p-7"
+            id="discount-editor" className="scroll-mt-16 rounded-lg border bg-card p-4 md:p-5"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -486,81 +565,6 @@ export default function DiscountCodes() {
           </form>
         )}
 
-        {!codes.length && !form ? (
-          <section className="border border-dashed border-ink/20 bg-paper p-10 text-center">
-            <Ticket className="mx-auto" />
-            <h2 className="mt-4 font-serif text-3xl">No discount codes yet.</h2>
-            <p className="mx-auto mt-2 max-w-lg text-ink/60">
-              Create a code when you want to offer a percentage off Türkiye shop
-              orders.
-            </p>
-            <button
-              className="admin-button mt-5"
-              onClick={() => setForm({ ...emptyForm })}
-            >
-              Create your first code
-            </button>
-          </section>
-        ) : (
-          <div className="overflow-x-auto border border-ink/10 bg-paper">
-            <Table className="w-full min-w-[760px] text-left text-sm">
-              <TableHeader>
-                <TableRow className="border-b border-ink/10 text-xs uppercase tracking-wider text-ink/45">
-                  <TableHead className="p-4">Code</TableHead>
-                  <TableHead className="p-4">Discount</TableHead>
-                  <TableHead className="p-4">Applies to</TableHead>
-                  <TableHead className="p-4">Usage</TableHead>
-                  <TableHead className="p-4">Expiration</TableHead>
-                  <TableHead className="p-4">Status</TableHead>
-                  <TableHead className="p-4">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {codes.map((code) => (
-                  <TableRow key={code.id} className="border-b border-ink/10">
-                    <TableCell className="p-4 font-bold">{code.code}</TableCell>
-                    <TableCell className="p-4">{code.discount_percent}%</TableCell>
-                    <TableCell className="p-4">
-                      {code.scope === "products"
-                        ? `${code.product_ids?.length || 0} selected product${code.product_ids?.length === 1 ? "" : "s"}`
-                        : "Entire merchandise order"}
-                    </TableCell>
-                    <TableCell className="p-4">
-                      {code.usage_count} / {code.max_uses ?? "Unlimited"}
-                    </TableCell>
-                    <TableCell className="p-4">
-                      {code.expires_at
-                        ? new Date(code.expires_at).toLocaleDateString()
-                        : "No expiration"}
-                    </TableCell>
-                    <TableCell className="p-4">
-                      <span className="font-semibold">
-                        {effectiveStatus(code)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="p-4">
-                      <div className="flex gap-3">
-                        <button
-                          className="button-link"
-                          onClick={() => edit(code)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="button-link text-coral"
-                          aria-label={`${code.usage_count ? "Archive" : "Delete"} ${code.code}`}
-                          onClick={() => void remove(code)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
       </div>
     </AdminLayout>
   );

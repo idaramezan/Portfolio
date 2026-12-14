@@ -104,7 +104,7 @@ export default function FourthwallCatalog() {
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Button size="sm" disabled={busy || !selected.length} onClick={() => void save(true)}>Publish / save selected</Button>
       <Button size="sm" variant="outline" disabled={busy || !selected.length} onClick={() => void save(false)}>Unpublish selected</Button>
-      <span className="text-xs text-muted-foreground">{selected.length} selected</span>
+      <span className="text-xs text-muted-foreground">{visible.length} results · {selected.length} selected</span>
       {selected.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSelected([])}>Clear selection</Button>}
     </div>
     <div id="fourthwall-results">
@@ -112,7 +112,11 @@ export default function FourthwallCatalog() {
       {catalog.loading ? <Skeleton className="h-32 w-full" /> : <div className="overflow-hidden rounded-lg border">
         <Table className="min-w-[840px]">
           <TableHeader><TableRow>
-            <TableHead><span className="sr-only">Select</span></TableHead>
+            <TableHead><input type="checkbox" aria-label="Select all visible products" disabled={!visible.length || busy}
+              checked={visible.length > 0 && visible.every((item) => selected.includes(item.id))}
+              onChange={(event) => setSelected((previous) => event.target.checked
+                ? [...new Set([...previous, ...visible.map((item) => item.id)])]
+                : previous.filter((id) => !visible.some((item) => item.id === id)))} /></TableHead>
             <TableHead>Product</TableHead>
             <TableHead>Type</TableHead>
             <TableHead>Fourthwall price</TableHead>

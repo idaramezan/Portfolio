@@ -84,11 +84,10 @@ export default function ProductRelations() {
         <small>{format || "Unclassified"}{product ? ` · ${product.price.formatted}` : ""}</small></span>
     </div>
   );
-  return <AdminLayout title="Product Relations">
-    <div className="mb-4 flex flex-wrap items-center gap-4">
-      <Link className="button-link" href="/admin/print-catalog">Print Catalog</Link>
+  return <AdminLayout title="Product Relations" actions={<Button asChild variant="outline" size="sm"><Link href="/admin/print-catalog">Print Catalog</Link></Button>}>
+    <div className="sticky top-12 z-10 mb-4 flex flex-wrap items-center gap-3 rounded-lg border bg-background p-3">
       <span>{rows.filter(connected).length} of {rows.length} products connected</span>
-      <Button className="button-primary" disabled={!pending || saving} onClick={async () => {
+      <Button size="sm" className="sm:ml-auto" disabled={!pending || saving} onClick={async () => {
         setSaving(true);
         try {
           const response = await fetch("/api/admin/product-relations", {
@@ -106,18 +105,18 @@ export default function ProductRelations() {
         } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Could not save changes."); }
         finally { setSaving(false); }
       }}>Save changes ({pending})</Button>
-      <button className="button-link" disabled={!pending || saving} onClick={() => { setChanges({}); setMessage(""); }}>Discard changes</button>
+      <Button variant="outline" size="sm" disabled={!pending || saving} onClick={() => { setChanges({}); setMessage(""); }}>Discard changes</Button>
     </div>
     <p role="status">{message || (loading ? "Loading Fourthwall catalog…" : error ? "Fourthwall catalog unavailable." : "")}</p>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <section className="min-w-0">
+      <section className="min-w-0 rounded-lg border p-3">
         <div className="mb-3 flex flex-wrap gap-2">
           <input className="min-w-0 rounded border p-2" aria-label="Search published products" placeholder="Search published products" value={primarySearch} onChange={(event) => setPrimarySearch(event.target.value)} />
           <select className="rounded border p-2" aria-label="Relationship status" value={relationFilter} onChange={(event) => setRelationFilter(event.target.value)}>
             <option value="">All products</option><option value="yes">Connected</option><option value="no">Not connected</option>
           </select>
         </div>
-        <div className="mb-2 grid grid-cols-2 gap-3"><h2>Products</h2><h2>Relations</h2></div>
+        <div className="mb-2 grid grid-cols-2 gap-3 border-y bg-muted px-2 py-2"><h2>Products</h2><h2>Relations</h2></div>
         <div className="space-y-2">
           {rows.filter((row) => row.listing.name.toLowerCase().includes(primarySearch.trim().toLowerCase()) &&
             (!relationFilter || connected(row) === (relationFilter === "yes"))).map((row) => {
@@ -148,7 +147,7 @@ export default function ProductRelations() {
           })}
         </div>
       </section>
-      <aside className="min-w-0 rounded border border-ink/15 bg-paper p-3 lg:sticky lg:top-4">
+      <aside className="min-w-0 rounded border border-ink/15 bg-paper p-3 lg:sticky lg:top-32">
         <h2>Unconnected Fourthwall Items</h2>
         <input className="my-2 w-full rounded border p-2" aria-label="Search Fourthwall items" placeholder="Search Fourthwall items" value={search} onChange={(event) => setSearch(event.target.value)} />
         <select className="mb-2 w-full rounded border p-2" aria-label="Filter by format" value={filter} onChange={(event) => setFilter(event.target.value)}>

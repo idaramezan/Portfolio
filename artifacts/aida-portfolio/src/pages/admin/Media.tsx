@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useEffect, useRef, useState } from "react";
 import { assetImages, portrait } from "@/lib/assets";
 import AdminLayout from "@/components/admin/AdminLayout";
 export default function Media() {
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState("all");
+  const [loadError, setLoadError] = useState(false);
   const [uploaded, setUploaded] = useState<string[]>([]);
   const [state, setState] = useState<"idle" | "uploading" | "saved" | "error">(
     "idle",
@@ -14,13 +19,16 @@ export default function Media() {
     fetch("/api/admin/product-media", {
       headers: { "x-admin-password": password },
     })
-      .then((response) => (response.ok ? response.json() : { images: [] }))
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load uploads");
+        return response.json();
+      })
       .then((imagePayload) => setUploaded(imagePayload.images || []))
       .catch(() => {
-        setUploaded([]);
+        setLoadError(true);
       });
-  }, []);
-  const images = [portrait, ...assetImages, ...uploaded];
+  }, [password]);
+  const images = [...new Set([...(source !== "uploads" ? [portrait, ...assetImages] : []), ...(source !== "assets" ? uploaded : [])])];
   const upload = async (file?: File) => {
     if (!file) return;
     setState("uploading");
@@ -42,25 +50,23 @@ export default function Media() {
     }
   };
   return (
-    <AdminLayout title="Media Library">
-      <div className="mb-5 flex items-end justify-between">
-        <div>
-          <h2 className="text-lg font-bold">Project images</h2>
-          <p className="text-sm text-ink/50">
-            Project assets and images stored persistently in PostgreSQL.
-          </p>
-        </div>
-        <label className="button-primary cursor-pointer">
-          {state === "uploading" ? "Uploading…" : "Upload image"}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={state === "uploading"}
-            onChange={(event) => upload(event.target.files?.[0])}
-            className="sr-only"
-          />
-        </label>
+    <AdminLayout title="Media Library" actions={
+      <Button type="button" disabled={state === "uploading"} onClick={() => uploadInput.current?.click()}>
+        {state === "uploading" ? "Uploading…" : "Upload image"}
+      </Button>
+    }>
+      <input ref={uploadInput} type="file" hidden accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => { void upload(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Tabs value={source} onValueChange={setSource}><TabsList>
+          <TabsTrigger value="all">All images</TabsTrigger>
+          <TabsTrigger value="uploads">Uploads</TabsTrigger>
+          <TabsTrigger value="assets">Project assets</TabsTrigger>
+        </TabsList></Tabs>
+        <span className="text-xs text-muted-foreground">{images.length} images</span>
       </div>
+      {loadError && <p role="alert" className="mb-3 text-destructive">Saved uploads could not be loaded.</p>}
+      {!images.length && <p className="rounded-lg border p-4">No images in this view.</p>}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {images.map((src, index) => (
           <figure
@@ -70,10 +76,10 @@ export default function Media() {
             <img
               src={src}
               alt={`Studio media ${index + 1}`}
-              className="aspect-square w-full object-cover"
+              className="aspect-square w-full rounded object-cover" loading="lazy"
             />
             <figcaption className="mt-2 text-xs text-ink/50">
-              Studio image {index + 1}
+              <a href={src} target="_blank" rel="noreferrer" className="underline underline-offset-4">Open image {index + 1}</a>
             </figcaption>
           </figure>
         ))}

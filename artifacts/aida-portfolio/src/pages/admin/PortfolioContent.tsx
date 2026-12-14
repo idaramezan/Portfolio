@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -481,6 +482,9 @@ export default function PortfolioContent({
           {saveMessage}
         </p>
       )}
+      <Tabs defaultValue="projects">
+        <TabsList><TabsTrigger value="projects">Projects</TabsTrigger><TabsTrigger value="page">Page settings</TabsTrigger></TabsList>
+        <TabsContent value="page" forceMount className="data-[state=inactive]:hidden">
       <section className="admin-card mb-6 grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
           <h2 className="font-display text-2xl">Moving Image page settings</h2>
@@ -527,6 +531,9 @@ export default function PortfolioContent({
           onChange={persistIllustrationGallery}
         />
       </section>
+        </TabsContent>
+        <TabsContent value="projects" forceMount className="data-[state=inactive]:hidden">
+
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <section className="admin-card">
           {items.map((item) => (
@@ -720,6 +727,8 @@ export default function PortfolioContent({
           </section>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
     </AdminLayout>
   );
 }

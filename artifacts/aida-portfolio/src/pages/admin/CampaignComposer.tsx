@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
@@ -558,9 +559,15 @@ export default function CampaignComposer() {
     );
 
   return (
-    <AdminLayout title="Newsletter composer">
+    <AdminLayout title="Email Campaigns">
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(380px,.8fr)]">
-        <div className="space-y-6">
+        <Tabs defaultValue="compose" className="min-w-0">
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="compose">Compose</TabsTrigger>
+            <TabsTrigger value="templates">Templates</TabsTrigger>
+            <TabsTrigger value="delivery">Test &amp; send</TabsTrigger>
+          </TabsList>
+          <TabsContent value="templates" forceMount className="data-[state=inactive]:hidden">
           <section className="border border-ink/10 bg-paper p-5 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -594,7 +601,8 @@ export default function CampaignComposer() {
               ))}
             </div>
           </section>
-
+          </TabsContent>
+          <TabsContent value="compose" forceMount className="space-y-4 data-[state=inactive]:hidden">
           <section className="border border-ink/10 bg-paper p-5 md:p-6">
             <p className="text-sm text-ink/60">
               Write a branded Newsletter, send yourself a test, then send one
@@ -1294,6 +1302,8 @@ export default function CampaignComposer() {
             </div>
           </section>
 
+          </TabsContent>
+          <TabsContent value="delivery" forceMount className="data-[state=inactive]:hidden">
           <section className="border border-ink/10 bg-paper p-5 md:p-6">
             <h2 className="font-serif text-2xl">Test and send</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -1469,9 +1479,10 @@ export default function CampaignComposer() {
               )}
             </div>
           </section>
-        </div>
+          </TabsContent>
+        </Tabs>
 
-        <aside className="space-y-6 xl:sticky xl:top-24 xl:self-start">
+        <aside className="min-w-0 space-y-6 xl:sticky xl:top-24 xl:self-start">
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-serif text-2xl">Email preview</h2>

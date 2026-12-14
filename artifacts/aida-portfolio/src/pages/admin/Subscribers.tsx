@@ -15,6 +15,7 @@ type Subscriber = {
 
 export default function Subscribers() {
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
+  const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,13 +44,13 @@ export default function Subscribers() {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return subscribers;
+
     return subscribers.filter(
       (subscriber) =>
-        subscriber.email.toLowerCase().includes(query) ||
-        subscriber.name?.toLowerCase().includes(query),
+        (status === "all" || Boolean(subscriber.unsubscribedAt) === (status === "unsubscribed")) &&
+        (!query || subscriber.email.toLowerCase().includes(query) || subscriber.name?.toLowerCase().includes(query)),
     );
-  }, [search, subscribers]);
+  }, [search, status, subscribers]);
 
   return (
     <AdminLayout title="Newsletter subscribers">
@@ -89,9 +90,11 @@ export default function Subscribers() {
           <div>
             <h2 className="font-serif text-2xl">Art Club members</h2>
             <p className="mt-1 text-sm text-ink/50">
-              Newest subscribers appear first.
+              {filtered.length} results · newest first
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Subscription status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All subscribers</option><option value="active">Subscribed</option><option value="unsubscribed">Unsubscribed</option></select>
           <label className="relative block w-full sm:max-w-xs">
             <span className="sr-only">Search subscribers</span>
             <Search
@@ -106,6 +109,7 @@ export default function Subscribers() {
               className="admin-input pl-10"
             />
           </label>
+          </div>
         </div>
 
         {loading ? (
@@ -116,7 +120,7 @@ export default function Subscribers() {
           </p>
         ) : filtered.length === 0 ? (
           <p className="p-6 text-sm text-ink/55">
-            {search
+            {(search || status !== "all")
               ? "No subscribers match your search."
               : "No newsletter subscribers yet."}
           </p>
