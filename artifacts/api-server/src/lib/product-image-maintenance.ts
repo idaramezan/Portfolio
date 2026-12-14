@@ -2,11 +2,11 @@ import { pool } from "@workspace/db";
 import { logger } from "./logger";
 
 export const productImageMaintenanceStatus: {
-  state: "pending" | "running" | "complete" | "failed";
+  state: "pending" | "running" | "complete" | "failed" | "disabled";
   compacted?: number;
   deleted?: number;
   error?: string;
-} = { state: "pending" };
+} = { state: "disabled" };
 
 const IMAGE_PATTERN = /^\/api\/product-images\/([a-f0-9-]+)(?:\.[a-z0-9]+)?$/i;
 

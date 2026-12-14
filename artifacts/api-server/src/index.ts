@@ -1,6 +1,5 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { compactProductImageStorage } from "./lib/product-image-maintenance";
 import { deliverProductDrops } from "./lib/product-drop-delivery";
 
 const rawPort = process.env["PORT"];
@@ -24,7 +23,6 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
-  void compactProductImageStorage();
   if (process.env.RESEND_API_KEY) {
     let running = false;
     const run = async () => {
