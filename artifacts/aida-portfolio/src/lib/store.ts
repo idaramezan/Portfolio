@@ -315,6 +315,7 @@ export interface ProductFourthwallVariant {
 }
 
 export interface ManagedProduct {
+  releasePreview?: boolean;
   id: string;
   kind: "print" | "original";
   name: string;
@@ -1370,7 +1371,12 @@ let shopSettingsHydration: Promise<void> | null = null;
 export function hydrateShopSettingsFromServer(seedIfEmpty = false) {
   if (!isBrowser()) return Promise.resolve();
   if (shopSettingsHydration) return shopSettingsHydration;
-  shopSettingsHydration = fetch("/api/shop-settings", { cache: "no-store" })
+  const password = window.location.pathname.startsWith("/admin")
+    ? sessionStorage.getItem("aida-admin-password") : null;
+  shopSettingsHydration = fetch("/api/shop-settings", {
+    cache: "no-store",
+    headers: password ? { "x-admin-password": password } : undefined,
+  })
     .then(async (response) => {
       if (response.status === 204) {
         if (seedIfEmpty) saveShopSettings(loadShopSettings());

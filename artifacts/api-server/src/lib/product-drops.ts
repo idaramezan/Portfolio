@@ -13,16 +13,15 @@ export async function lockedProductIds() {
   return new Set(result.rows.map((entry) => entry.product_id));
 }
 
-export async function hasLockedFourthwallItems(variantIds: string[]) {
-  if (!variantIds.length) return false;
+export async function lockedFourthwallProductIds() {
   const locked = await lockedProductIds();
-  if (!locked.size) return false;
+  const linkedIds = new Set<string>();
+  if (!locked.size) return linkedIds;
   const result = await pool.query(
     "SELECT payload FROM shop_settings WHERE id = 'primary'",
   );
   const products = result.rows[0]?.payload?.printProducts;
   if (!Array.isArray(products)) throw new Error("Catalogue unavailable");
-  const linkedIds = new Set<string>();
   for (const product of products) {
     if (!locked.has(product.id)) continue;
     if (product.fourthwallProductId) linkedIds.add(product.fourthwallProductId);
@@ -30,6 +29,12 @@ export async function hasLockedFourthwallItems(variantIds: string[]) {
       if (variant.fourthwallProductId) linkedIds.add(variant.fourthwallProductId);
     }
   }
+  return linkedIds;
+}
+
+export async function hasLockedFourthwallItems(variantIds: string[]) {
+  if (!variantIds.length) return false;
+  const linkedIds = await lockedFourthwallProductIds();
   if (!linkedIds.size) return false;
   const catalog = await getFourthwallCatalog();
   if (catalog.expiresAt <= Date.now()) throw new Error("Catalogue unavailable");

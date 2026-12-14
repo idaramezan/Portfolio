@@ -17,9 +17,9 @@ export default function InternationalProductCard({
       image={product.primaryImage?.url}
       alt={product.primaryImage?.alt || product.name}
       title={product.name}
-      price={product.price.formatted}
+      price={product.releasePreview ? undefined : product.price.formatted}
       pricePrefix={prices.size > 1 ? "FROM" : undefined}
-      metadata={`PRINT · ${product.soldOut ? "SOLD" : "AVAILABLE"}`}
+      metadata={product.releasePreview ? "Coming soon" : `PRINT · ${product.soldOut ? "SOLD" : "AVAILABLE"}`}
       status={product.soldOut ? "sold" : "available"}
       onNavigate={() =>
         trackAnalytics("fourthwall_product_clicked", {

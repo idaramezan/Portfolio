@@ -106,6 +106,15 @@ export default function ManagedProductCard({
     window.setTimeout(() => setFeedback(""), 2600);
   };
 
+  if (product.releasePreview)
+    return <EditorialProductCard
+      href={`/shop/prints/${product.slug || product.id}`}
+      image={product.imageUrl}
+      alt={product.altText || product.name}
+      title={product.name}
+      metadata="Coming soon"
+    />;
+
   if (!hideImage)
     return (
       <EditorialProductCard

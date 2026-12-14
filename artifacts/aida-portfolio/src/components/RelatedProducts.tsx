@@ -124,7 +124,7 @@ export default function RelatedProducts({
                 image={getArtworkImage(product, index)}
                 alt={product.altText || product.name}
                 title={product.name}
-                price={price}
+                price={product.releasePreview ? undefined : price}
                 pricePrefix={
                   !isTürkiye &&
                   variants.filter((variant) => variant.available).length > 1
@@ -133,7 +133,7 @@ export default function RelatedProducts({
                       : "FROM"
                     : undefined
                 }
-                metadata={`${typeLabel(product, locale)} · ${isSoldOut(product) ? (locale === "tr" ? "SATILDI" : "SOLD") : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
+                metadata={product.releasePreview ? (locale === "tr" ? "Yakında satışta" : "Coming soon") : `${typeLabel(product, locale)} · ${isSoldOut(product) ? (locale === "tr" ? "SATILDI" : "SOLD") : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
                 status={isSoldOut(product) ? "sold" : "available"}
               />
             );

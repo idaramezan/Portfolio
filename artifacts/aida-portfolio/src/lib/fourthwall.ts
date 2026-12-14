@@ -1,4 +1,5 @@
 export interface InternationalProduct {
+  releasePreview?: boolean;
   id: string;
   slug: string;
   name: string;
@@ -35,7 +36,11 @@ export interface InternationalResponse {
 export async function getInternationalProducts(
   signal?: AbortSignal,
 ): Promise<InternationalResponse> {
-  const response = await fetch("/api/international", { signal });
+  const password = window.location.pathname.startsWith("/admin") ? sessionStorage.getItem("aida-admin-password") : null;
+  const response = await fetch("/api/international", {
+    signal, cache: "no-store",
+    headers: password ? { "x-admin-password": password } : undefined,
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok)
     throw Object.assign(new Error("International collection unavailable"), {
@@ -45,14 +50,16 @@ export async function getInternationalProducts(
     throw new Error("Invalid international product response");
   return data;
 }
-let catalogueRequest: Promise<InternationalResponse> | null = null;
+const catalogueRequests = new Map<boolean, Promise<InternationalResponse>>();
+export function invalidateInternationalProducts() { catalogueRequests.clear(); }
 export function getInternationalProductsCached() {
-  if (!catalogueRequest)
-    catalogueRequest = getInternationalProducts().catch((error) => {
-      catalogueRequest = null;
+  const admin = window.location.pathname.startsWith("/admin") && Boolean(sessionStorage.getItem("aida-admin-password"));
+  if (!catalogueRequests.has(admin))
+    catalogueRequests.set(admin, getInternationalProducts().catch((error) => {
+      catalogueRequests.delete(admin);
       throw error;
-    });
-  return catalogueRequest;
+    }));
+  return catalogueRequests.get(admin)!;
 }
 export function isSafeFourthwallUrl(value: string, shopUrl: string | null) {
   try {

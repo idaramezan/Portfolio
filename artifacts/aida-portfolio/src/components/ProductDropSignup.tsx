@@ -19,7 +19,7 @@ export default function ProductDropSignup({ drop, productId, now, locale, countr
   const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
   return (
     <section className="mt-5 border-t border-ink/15 pt-5">
-      <p className="eyebrow">{tr ? "YAKINDA SATIŞTA" : "UPCOMING RELEASE"}</p>
+      <p className="eyebrow">{tr ? "YAKINDA SATIŞTA" : "COMING SOON"}</p>
       <p className="mt-2">{tr ? "Satışın başlamasına kalan süre" : "Available to order in"}</p>
       <div role="timer" className="my-3 grid max-w-xs grid-cols-4 gap-2 text-center">
         {values.map((value, index) => (
@@ -31,6 +31,7 @@ export default function ProductDropSignup({ drop, productId, now, locale, countr
       </div>
       <time dateTime={drop.release_at}>{new Date(drop.release_at).toLocaleString(locale, { dateStyle: "full", timeStyle: "short" })}</time>
       {drop.description && <p className="mt-2">{drop.description}</p>}
+      <p className="mt-3 font-semibold">{tr ? "Satışı kaçırma." : "Don’t miss the release."}</p>
       {state === "done" ? (
         <p role="status">{tr ? "Artık listemdesin! Satış başladığında sana haber vereceğim." : "You're on the list! I'll let you know as soon as this release becomes available."}</p>
       ) : (

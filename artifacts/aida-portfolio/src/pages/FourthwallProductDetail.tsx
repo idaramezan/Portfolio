@@ -63,9 +63,11 @@ export default function FourthwallProductDetail() {
     setQuantity(1);
   }, [product?.id]);
   const productName = decodeFourthwallText(product?.name || "");
+  const drop = product && (releases.find(product.id) || (product.releasePreview ? releases.known(product.id) : undefined));
+  const preview = Boolean(product?.releasePreview || drop);
   usePageMeta(
     product ? `${productName} | Aeda Art` : "Product | Aeda Art",
-    product?.description || "Shop pieces from Aeda Art.",
+    (!preview && product?.description) || "Shop pieces from Aeda Art.",
   );
   if (international.loading)
     return (
@@ -85,11 +87,10 @@ export default function FourthwallProductDetail() {
     );
   const variant =
     available.find((item) => item.id === variantId) || available[0];
-  const drop = releases.find(product.id);
   const normalizedVariant =
     variant && normalizeFourthwallVariant(product.name, variant);
   const add = async () => {
-    if (!variant || busy || drop) return;
+    if (!variant || busy || preview) return;
     setBusy(true);
     setError("");
     try {
@@ -154,10 +155,10 @@ export default function FourthwallProductDetail() {
         <article className="print-story-detail__story">
           <p className="eyebrow">{text.eye}</p>
           <h1>{productName}</h1>
-          {product.description && (
+          {!preview && product.description && (
             <p className="print-story-detail__intro">{product.description}</p>
           )}
-          {variant ? (
+          {!preview && (variant ? (
             <div className="standalone-fourthwall-purchase">
               <FourthwallVariantPicker
                 product={product}
@@ -222,7 +223,7 @@ export default function FourthwallProductDetail() {
             <p className="international-formats__unavailable">
               {text.unavailable}
             </p>
-          )}
+          ))}
           {drop && (() => {
             const listing = drop.fourthwall_listings?.find((entry) => entry.id === product.id && entry.format)
               || drop.fourthwall_listings?.find((entry) => entry.id === product.id);

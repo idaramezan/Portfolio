@@ -10,7 +10,7 @@ export function useInternationalProducts() {
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
-    getInternationalProductsCached()
+    const sync = () => getInternationalProductsCached()
       .then((data) => {
         if (!active) return;
         setProducts(data.products);
@@ -22,7 +22,9 @@ export function useInternationalProducts() {
         setShopUrl(reason?.fallback?.shopUrl || null);
       })
       .finally(() => active && setLoading(false));
-    return () => { active = false; };
+    void sync();
+    window.addEventListener("drop-catalogue:refresh", sync);
+    return () => { active = false; window.removeEventListener("drop-catalogue:refresh", sync); };
   }, []);
   return { products, shopUrl, loading, error };
 }

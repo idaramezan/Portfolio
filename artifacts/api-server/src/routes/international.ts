@@ -262,13 +262,22 @@ export async function getFourthwallCatalog() {
   return cache && cache.expiresAt > Date.now() ? cache : refresh();
 }
 
-router.get("/international", async (_req, res) => {
+router.get("/international", async (req, res) => {
   const enabled = process.env.FOURTHWALL_INTEGRATION_ENABLED !== "false";
   try {
     const data = await getFourthwallCatalog();
+    const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === "development" ? "a0019280718" : undefined);
+    const admin = expected && req.headers["x-admin-password"] === expected;
+    const locked = admin ? new Set<string>() : await (await import("../lib/product-drops")).lockedFourthwallProductIds();
+    res.setHeader("Cache-Control", "no-store");
     return res.json({
       enabled,
-      products: data.products,
+      products: data.products.map((product) => {
+        if (!locked.has(product.id)) return product;
+        const { id, slug, name, primaryImage, images, updatedAt } = product;
+        return { id, slug, name, primaryImage, images, updatedAt, releasePreview: true,
+          available: false, soldOut: false, variants: [], externalUrl: "" };
+      }),
       fetchedAt: data.fetchedAt,
       collection: data.collection,
       shopUrl: configuredShopUrl()?.toString() || null,

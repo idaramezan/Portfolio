@@ -5,6 +5,7 @@ import {
   type Response,
 } from "express";
 import { pool } from "@workspace/db";
+import { lockedProductIds } from "../lib/product-drops";
 import { randomUUID } from "node:crypto";
 import { deliverProductDrops } from "../lib/product-drop-delivery";
 import { getFourthwallCatalog } from "./international";
@@ -22,16 +23,16 @@ async function ensureTable() {
   `);
 }
 
-function requireAdmin(
-  request: Request,
-  response: Response,
-  next: NextFunction,
-) {
+function isShopSettingsAdmin(request: Request) {
   const password = request.headers["x-admin-password"];
   const expected =
     process.env.ADMIN_PASSWORD ||
     (process.env.NODE_ENV === "development" ? "a0019280718" : undefined);
-  if (!expected || password !== expected)
+  return Boolean(expected && password === expected);
+}
+
+function requireAdmin(request: Request, response: Response, next: NextFunction) {
+  if (!isShopSettingsAdmin(request))
     return response
       .status(401)
       .json({ error: "Admin authentication required" });
@@ -479,6 +480,25 @@ router.get("/shop-settings", async (request, response) => {
           altText: source.primaryImage?.alt || source.name,
           galleryImagesTurkiye: source.images.length ? gallery : product.galleryImagesTurkiye,
           galleryImagesInternational: source.images.length ? gallery : product.galleryImagesInternational,
+        };
+      });
+    }
+    const admin = isShopSettingsAdmin(request);
+    if (!admin) {
+      const locked = await lockedProductIds();
+      settings.printProducts = settings.printProducts.map((product: Record<string, unknown>) => {
+        if (!locked.has(String(product.id))) return product;
+        const {
+          id, slug, kind, category, name, imageUrl, altText, galleryImages,
+          galleryImagesTurkiye, galleryImagesInternational, status, available,
+          availableInTurkiye, availableInternationally, displayOrder, featured,
+          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt,
+        } = product;
+        return {
+          id, slug, kind, category, name, imageUrl, altText, galleryImages,
+          galleryImagesTurkiye, galleryImagesInternational, status, available,
+          availableInTurkiye, availableInternationally, displayOrder, featured,
+          fourthwallProductId, fourthwallVariantGroupEnabled, createdAt, releasePreview: true,
         };
       });
     }

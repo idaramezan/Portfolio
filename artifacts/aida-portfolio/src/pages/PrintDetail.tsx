@@ -144,13 +144,15 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   }, [product?.id, availableSizes]);
   const query = new URLSearchParams(window.location.search);
   const defaultBack = "/shop?category=prints";
+  const preview = Boolean(product && (product.releasePreview || releases.find(product.id)));
+  const drop = product && (releases.find(product.id) || (product.releasePreview ? releases.known(product.id) : undefined));
 
   usePageMeta(
     product
       ? `${product.name} | ${product.category === "tshirt" ? "T-shirt" : "Art Print"} | Aeda Art`
       : "Print unavailable | Aeda Art",
-    product?.fullDescription ||
-      product?.description ||
+    (!preview && (product?.fullDescription ||
+      product?.description)) ||
       "View prints and studio goods by Aeda Art.",
   );
   if (!product)
@@ -166,7 +168,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       </section>
     );
 
-  const drop = releases.find(product.id);
   const shortDescription = product.description;
   const fullDescription = product.fullDescription || product.description;
   const requestedEditionId = query.get("limited");
@@ -213,7 +214,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     availableSizes.find((option) => option.isBaseSize) ||
     availableSizes[0];
   const formattedSize = size ? formatPrintSize(size) : null;
-  const baseSale = calculateProductSale(product.priceUsdCents, product.sale);
+  const baseSale = calculateProductSale(product.priceUsdCents ?? 0, product.sale);
   const frameAdditional =
     product.printOptions?.framing.frameAdditionalPriceUsdCents || 0;
   const sizeAdditional = size?.additionalPriceUsdCents || 0;
@@ -265,7 +266,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     pricing.unitPriceCents > 0 &&
     quantity <= maximum;
   const addConfiguredProduct = () => {
-    if (drop || !canAdd) {
+    if (preview || !canAdd) {
       setPurchaseError(
         capabilities.isTshirt && tshirtColors.length && !selectedColor
           ? locale === "tr"
@@ -368,6 +369,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const selectedInternationalMedia =
     internationalMedia?.productId === product.id ? internationalMedia : null;
   const waitingForInternationalMedia = Boolean(
+    !preview &&
     !isTürkiye &&
     product.fourthwallVariantGroupEnabled &&
     (international.loading || !selectedInternationalMedia),
@@ -421,6 +423,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
               <ProductImageLightbox
                 images={productImages}
                 framedPreview={
+                  !preview &&
                   capabilities.usesArtworkPreview &&
                   framing === "framed" && !localMedia?.primaryImage?.url &&
                   isTürkiye
@@ -437,10 +440,10 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     : "AIDA'S STUDIO GOODS"}
             </p>
             <h1>{product.name}</h1>
-            {shortDescription && (
+            {!preview && shortDescription && (
               <p className="print-story-detail__intro">{shortDescription}</p>
             )}
-            {limitedEdition && (
+            {!preview && limitedEdition && (
               <aside className="limited-edition-context">
                 <p className="eyebrow">LIMITED EDITION</p>
                 <h2>Edition of {limitedEdition.editionSize}</h2>
@@ -468,7 +471,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                 )}
               </aside>
             )}
-            <div className="print-story-detail__purchase-intro">
+            {preview ? (drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale}
+                country={destination?.countryCode} />) : <div className="print-story-detail__purchase-intro">
               <p className="eyebrow">
                 {capabilities.isArtPrint
                   ? c.printInfo
@@ -918,10 +922,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   </Link>
                 </>
               )}
-              {drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale}
-                country={destination?.countryCode} format={isTürkiye && capabilities.isArtPrint ? localFormat : selectedInternationalMedia?.format} />}
-            </div>
-            {fullDescription && fullDescription !== shortDescription && (
+            </div>}
+            {!preview && fullDescription && fullDescription !== shortDescription && (
               <div className="print-story-detail__full">
                 <h2>{c.short}</h2>
                 <p>{fullDescription}</p>

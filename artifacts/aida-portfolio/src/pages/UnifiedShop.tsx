@@ -154,8 +154,7 @@ export default function UnifiedShop({
   const merch = international.products.filter(
     (product) =>
       settings.animationMerchProductIds.includes(product.id) &&
-      product.available &&
-      product.externalUrl,
+      ((product.available && product.externalUrl) || product.releasePreview),
   );
   const categories = useMemo(() => {
     const values: Category[] = ["prints"];
@@ -401,7 +400,7 @@ export default function UnifiedShop({
                 />
                 <div>
                   <h3>{product.name}</h3>
-                  <span>{product.price.formatted}</span>
+                  <span>{product.releasePreview ? (locale === "tr" ? "Yakında satışta" : "Coming soon") : product.price.formatted}</span>
                 </div>
                 <p>
                   {t.labels["animation-merch"]} · {t.external} →
@@ -507,8 +506,8 @@ function ProductCatalogue({
                 alt={product.altText || product.name}
                 imagePriority={index < 3}
                 title={product.name}
-                price={price}
-                metadata={releases.find(product.id)
+                price={product.releasePreview || releases.find(product.id) ? undefined : price}
+                metadata={product.releasePreview || releases.find(product.id)
                   ? (locale === "tr" ? "Yakında satışta" : "Coming soon")
                   : `${kind === "originals" ? (locale === "tr" ? "ORİJİNAL" : "ORIGINAL") : locale === "tr" ? "BASKI" : "PRINT"} · ${isSoldOut(product) ? sold : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
                 status={isSoldOut(product) ? "sold" : presentation.availability}
