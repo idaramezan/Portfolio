@@ -59,7 +59,7 @@ export default function TurkeyProductDialog({
         ? "unframed"
         : "framed",
     );
-    setColor(product.tshirtOptions?.availableColors[0] || "black");
+    setColor(product.tshirtOptions?.availableColors?.[0] || "black");
     setQuantity(1);
     setMessage("");
     setAdded(false);
@@ -425,7 +425,7 @@ export default function TurkeyProductDialog({
             <fieldset className="mt-7">
               <legend className="font-semibold">Choose a color</legend>
               <div className="mt-3 flex gap-2">
-                {product.tshirtOptions?.availableColors.map((option) => (
+                {product.tshirtOptions?.availableColors?.map((option) => (
                   <label
                     key={option}
                     className={`flex min-h-11 items-center gap-2 border px-4 ${color === option ? "border-coral bg-coral/5" : "border-ink/15"}`}

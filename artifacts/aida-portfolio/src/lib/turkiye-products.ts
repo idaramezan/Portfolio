@@ -32,7 +32,7 @@ const TSHIRT_COLOR_DEFAULTS: Record<string, { name: string; hex: string }> = {
   red: { name: "Red", hex: "#a93632" },
 };
 
-export function normalizeTshirtColors(options?: TshirtProductOptions) {
+export function normalizeTshirtColors(options?: TshirtProductOptions): TshirtColorOption[] {
   if (options?.colors?.length) {
     return options.colors
       .filter((color) => color?.id && color?.name)

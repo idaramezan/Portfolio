@@ -19,7 +19,7 @@ function productNeedsOptions(product: ManagedProduct) {
     (product.category === "print" ||
       product.category === "tshirt" ||
       Boolean(product.printOptions?.sizes.length) ||
-      Boolean(product.tshirtOptions?.availableColors.length))
+      Boolean(product.tshirtOptions?.availableColors?.length))
   );
 }
 

@@ -369,9 +369,9 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
       metadata: {
         productId: product.id,
         productType: capabilities.productType,
-        framing: capabilities.isArtPrint ? framing : undefined,
-        sizeId: capabilities.isArtPrint ? size?.id : undefined,
-        colorId: selectedColor?.id,
+        ...(capabilities.isArtPrint ? { framing } : {}),
+        ...(capabilities.isArtPrint && size ? { sizeId: size.id } : {}),
+        ...(selectedColor ? { colorId: selectedColor.id } : {}),
         quantity,
       },
     });
@@ -399,7 +399,8 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     product.imageUrl,
     ...regionalGallery,
   ]
-    .filter((src, index, all) => Boolean(src) && all.indexOf(src) === index)
+    .filter((src): src is string => Boolean(src))
+    .filter((src, index, all) => all.indexOf(src) === index)
     .map((src) => ({
       src,
       highResolutionSrc: src,
