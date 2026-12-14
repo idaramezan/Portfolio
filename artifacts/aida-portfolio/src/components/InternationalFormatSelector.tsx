@@ -104,7 +104,7 @@ export default function InternationalFormatSelector({
     Boolean(getDefaultOptionForFormat(options, item)),
   );
   const requested = new URLSearchParams(window.location.search).get("format");
-  const initialFormat = getDefaultFourthwallFormat(options, requested);
+  const initialFormat = getDefaultFourthwallFormat(options, requested || product.fourthwallDefaultFormat);
   const [format, setFormat] = useState(initialFormat || "");
   const initial = getDefaultOptionForFormat(options, initialFormat || "");
   const [selectedId, setSelectedId] = useState(initial?.id || "");

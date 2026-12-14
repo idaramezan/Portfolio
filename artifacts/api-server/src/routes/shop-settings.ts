@@ -58,28 +58,7 @@ function requireAdmin(
 function isShopSettings(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
-  const hundred = record.hundredWindows as Record<string, unknown> | undefined;
-  const currentId = hundred?.currentProductId;
-  const prints = Array.isArray(record.printProducts)
-    ? record.printProducts
-    : [];
-  const projectProductValid =
-    currentId == null ||
-    prints.some(
-      (product) =>
-        product &&
-        typeof product === "object" &&
-        (product as Record<string, unknown>).id === currentId,
-    );
-  const validHundred =
-    !hundred ||
-    (Number.isInteger(hundred.currentDay) &&
-      Number(hundred.currentDay) >= 1 &&
-      Number(hundred.currentDay) <= 100 &&
-      (currentId == null || typeof currentId === "string") &&
-      projectProductValid);
   return (
-    validHundred &&
     Array.isArray(record.printProducts) &&
     Array.isArray(record.originalProducts)
   );
@@ -466,26 +445,9 @@ router.get("/shop-settings", async (request, response) => {
       settings.animationMerchProductIds = [];
       upgraded = true;
     }
-    if (!settings.hundredWindows) {
-      settings.hundredWindows = {
-        currentDay: 1,
-        currentProductId: null,
-        heroImageUrl: null,
-        heroUpdatedAt: null,
-      };
-      upgraded = true;
-    } else if (!("heroImageUrl" in settings.hundredWindows)) {
-      settings.hundredWindows.heroImageUrl = null;
-      settings.hundredWindows.heroUpdatedAt = null;
-      upgraded = true;
-    }
     settings.printProducts = (settings.printProducts || []).map(
       (product: Record<string, unknown>, index: number) => {
         const next = { ...product };
-        if (typeof next.isHundredWindowsProduct !== "boolean") {
-          next.isHundredWindowsProduct = false;
-          upgraded = true;
-        }
         if (!next.createdAt) {
           next.createdAt = new Date(
             Date.UTC(2020, 0, 1, 0, 0, index + 1),

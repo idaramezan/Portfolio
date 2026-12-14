@@ -74,16 +74,12 @@ router.post(
     try {
       await ensureProductImagesTable();
       const newsletterImage = request.body.productId === "newsletter-campaign";
-      const hundredWindowsHero =
-        request.body.productId === "hundred-windows-hero";
       const animatedGif = request.file.mimetype === "image/gif";
       if (newsletterImage && request.file.size > 8 * 1024 * 1024)
         return response
           .status(413)
           .json({ error: "Newsletter photographs must be 8 MB or smaller" });
-      const id = hundredWindowsHero
-        ? "10000000-0000-4000-8000-000000000100"
-        : crypto.randomUUID();
+      const id = crypto.randomUUID();
       const derivative = animatedGif
         ? request.file.buffer
         : newsletterImage
@@ -100,16 +96,6 @@ router.post(
               .toBuffer()
           : await sharp(request.file.buffer)
               .rotate()
-              .resize(
-                hundredWindowsHero
-                  ? {
-                      width: 2000,
-                      height: 2000,
-                      fit: "inside",
-                      withoutEnlargement: true,
-                    }
-                  : undefined,
-              )
               .webp({
                 quality: 92,
                 nearLossless: true,

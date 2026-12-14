@@ -4,7 +4,6 @@ export type StudioLetterContext =
   | "international"
   | "newsletter"
   | "studio-letter"
-  | "hundred-windows"
   | "footer";
 
 export const NEWSLETTER_SOURCE: Record<StudioLetterContext, string> = {
@@ -13,7 +12,6 @@ export const NEWSLETTER_SOURCE: Record<StudioLetterContext, string> = {
   international: "international-shop",
   newsletter: "newsletter-page",
   "studio-letter": "studio-letter-page",
-  "hundred-windows": "100_windows",
   footer: "footer",
 };
 

@@ -11,7 +11,6 @@ import { isSafeFourthwallUrl } from "@/lib/fourthwall";
 import { isPubliclyVisible, isSoldOut } from "@/lib/product-status";
 import { trackAnalytics } from "@/lib/analytics";
 import type { Market } from "@/lib/market";
-import type { ManagedProduct } from "@/lib/store";
 import {
   DestinationControl,
   useShippingDestination,
@@ -41,7 +40,6 @@ import { useToast } from "@/hooks/use-toast";
 
 const detailCopy = {
   en: {
-    backProject: "← Back to 100 Windows",
     backPrints: "← Back to prints",
     eyebrow: "MADE FROM AIDA’S ORIGINAL ART",
     day: "DAY",
@@ -68,7 +66,6 @@ const detailCopy = {
     unavailable: "Currently unavailable",
   },
   tr: {
-    backProject: "← 100 Windows’a dön",
     backPrints: "← Baskılara dön",
     eyebrow: "AIDA’NIN ORİJİNAL RESMİNDEN",
     day: "GÜN",
@@ -96,18 +93,6 @@ const detailCopy = {
     unavailable: "Şu anda mevcut değil",
   },
 } as const;
-
-function projectDay(products: ManagedProduct[], id: string) {
-  const ordered = products
-    .filter((product) => product.isHundredWindowsProduct)
-    .sort(
-      (a, b) =>
-        Date.parse(a.createdAt || "") - Date.parse(b.createdAt || "") ||
-        a.id.localeCompare(b.id),
-    );
-  const index = ordered.findIndex((product) => product.id === id);
-  return index < 0 ? null : index + 1;
-}
 
 export default function PrintDetail({ market: _market }: { market: Market }) {
   const [, canonicalParams] = useRoute("/shop/prints/:slug");
@@ -158,13 +143,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     setPurchaseError("");
   }, [product?.id, availableSizes]);
   const query = new URLSearchParams(window.location.search);
-  const fromProject = query.get("from") === "100-windows";
-  const projectSection =
-    query.get("section") === "archive" ? "project-so-far" : "todays-window";
   const defaultBack = "/shop?category=prints";
-  const backHref = fromProject ? `/100-windows#${projectSection}` : defaultBack;
-  const backLabel = fromProject ? c.backProject : c.backPrints;
-  const day = product ? projectDay(settings.printProducts, product.id) : null;
 
   usePageMeta(
     product
@@ -394,8 +373,16 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
     (international.loading || !selectedInternationalMedia),
   );
   const fourthwallImages = selectedInternationalMedia?.images || [];
+  const localFormat = framing === "framed" ? "framed" : "poster";
+  const localFormats = isTürkiye && capabilities.isArtPrint && product.fourthwallVariantGroupEnabled
+    ? product.fourthwallVariants?.filter((option) => option.enabled && option.variantType === localFormat)
+    : undefined;
+  const linkedFormat = localFormats?.find((option) => option.sizeLabel === size?.label) || localFormats?.[0];
+  const localMedia = international.products.find((entry) => entry.id === linkedFormat?.fourthwallProductId);
   const fallbackImages = [
     selectedColor?.imageUrl,
+    localMedia?.primaryImage?.url,
+    ...(localMedia?.images.map((entry) => entry.url) || []),
     product.imageUrl,
     ...regionalGallery,
   ]
@@ -417,10 +404,10 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   return (
     <>
       <section
-        className={`section-shell print-story-detail ${fromProject ? "print-story-detail--project" : ""}`}
+        className="section-shell print-story-detail"
       >
-        <Link href={backHref} className="button-link print-story-detail__back">
-          {backLabel}
+        <Link href={defaultBack} className="button-link print-story-detail__back">
+          {c.backPrints}
         </Link>
         <div className="print-story-detail__layout">
           <div className="print-story-detail__media">
@@ -435,7 +422,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                 images={productImages}
                 framedPreview={
                   capabilities.usesArtworkPreview &&
-                  framing === "framed" &&
+                  framing === "framed" && !localMedia?.primaryImage?.url &&
                   isTürkiye
                 }
               />
@@ -443,9 +430,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
           </div>
           <article className="print-story-detail__story">
             <p className="eyebrow">
-              {day && product.isHundredWindowsProduct
-                ? `${c.day} ${String(day).padStart(2, "0")} / 100`
-                : capabilities.isArtPrint
+              {capabilities.isArtPrint
                   ? c.eyebrow
                   : locale === "tr"
                     ? "AIDA'NIN STÜDYO ÜRÜNÜ"

@@ -360,7 +360,6 @@ export interface ManagedProduct {
   fourthwallVariantGroupEnabled?: boolean;
   fourthwallDefaultFormat?: FourthwallVariantType;
   fourthwallVariants?: ProductFourthwallVariant[];
-  isHundredWindowsProduct?: boolean;
   paintedLive?: boolean;
   createdAt?: string;
   sale?: ProductSale;
@@ -454,12 +453,6 @@ export interface ShopSettings {
     youtubeLabel: string;
     linkHubEnabled: boolean;
     linkHubDescription: string;
-  };
-  hundredWindows: {
-    currentDay: number;
-    currentProductId: string | null;
-    heroImageUrl: string | null;
-    heroUpdatedAt: string | null;
   };
 }
 
@@ -884,12 +877,6 @@ export function getDefaultSettings(): ShopSettings {
       linkHubDescription:
         "Original oil pastel art, studio prints and collectible mail.",
     },
-    hundredWindows: {
-      currentDay: 1,
-      currentProductId: null,
-      heroImageUrl: null,
-      heroUpdatedAt: null,
-    },
   };
 }
 
@@ -1041,10 +1028,6 @@ export function loadShopSettings(): ShopSettings {
         siteLinks: {
           ...defaults.siteLinks,
           ...(saved.siteLinks || {}),
-        },
-        hundredWindows: {
-          ...defaults.hundredWindows,
-          ...(saved.hundredWindows || {}),
         },
         printProducts: Array.isArray(saved.printProducts)
           ? saved.printProducts.map(

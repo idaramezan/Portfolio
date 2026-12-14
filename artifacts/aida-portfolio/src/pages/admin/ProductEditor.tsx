@@ -54,7 +54,7 @@ const slugify = (x: string) =>
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-const formatUsd = (cents: number) => `$${centsToUsd(cents)}`;
+const formatTry = (cents: number) => `${centsToUsd(cents)} TL`;
 export default function ProductEditor({
   kind,
 }: {
@@ -67,6 +67,7 @@ export default function ProductEditor({
   const [settings, setSettings] = useState(productRepository.getSettings);
   const fourthwall = useInternationalProducts();
   const [catalogSearch, setCatalogSearch] = useState("");
+  const [relatedSearch, setRelatedSearch] = useState("");
   const existing: any = isNew ? null : productRepository.getById(kind, id);
   const uniqueId = () =>
     `${isMail ? "mail" : kind.slice(0, -1)}-${crypto.randomUUID()}`;
@@ -118,7 +119,6 @@ export default function ProductEditor({
         slug: "",
         updatedAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        isHundredWindowsProduct: false,
         availableInTurkiye: true,
         availableInternationally: kind === "originals",
         category: kind === "prints" ? "print" : undefined,
@@ -249,6 +249,8 @@ export default function ProductEditor({
       publish ||
       normalizeProductStatus(draft.status, draft.available) === "published";
     const next: Record<string, string> = {};
+    if (kind === "prints" && isNew && !draft.fourthwallProductId)
+      next.fourthwall = "Select a Fourthwall product first.";
     if (
       kind === "prints" &&
       isNew &&
@@ -708,6 +710,7 @@ export default function ProductEditor({
                   .filter((url) => url !== product.primaryImage?.url);
                 update({
                   name: product.name,
+                  slug: product.slug || slugify(product.name) || draft.id,
                   description: product.description || "",
                   fullDescription: product.description || "",
                   imageUrl: product.primaryImage?.url || "",
@@ -718,6 +721,11 @@ export default function ProductEditor({
                   fourthwallProductUrl: product.externalUrl,
                   fourthwallLinkType: "exact",
                   useFourthwallPresentation: true,
+                  ...(draft.fourthwallProductId !== product.id ? {
+                    fourthwallVariantGroupEnabled: false,
+                    fourthwallDefaultFormat: undefined,
+                    fourthwallVariants: [],
+                  } : {}),
                   availableInternationally: true,
                 });
               }}
@@ -748,6 +756,59 @@ export default function ProductEditor({
                 })}
             </select>
           </label>
+          {draft.category === "print" && draft.fourthwallProductId && (() => {
+            const primaryFormat = draft.fourthwallDefaultFormat === "framed" ? "framed" : "poster";
+            const relatedFormat = primaryFormat === "poster" ? "framed" : "poster";
+            const related = (draft.fourthwallVariants || []).find((option: ProductFourthwallVariant) =>
+              option.id === "related-format");
+            const configure = (format: "poster" | "framed", relatedId?: string) => {
+              const primary = fourthwall.products.find((product) => product.id === draft.fourthwallProductId);
+              if (!primary) return;
+              const other = fourthwall.products.find((product) => product.id === relatedId);
+              const makeOption = (product: typeof primary, variantType: string, id: string, sortOrder: number) => ({
+                id, variantType, sortOrder, enabled: true, isDefault: true,
+                label: variantType === "poster" ? "Poster" : "Framed",
+                fourthwallProductId: product.id, fourthwallProductUrl: product.externalUrl,
+              });
+              update({
+                fourthwallDefaultFormat: format,
+                fourthwallVariantGroupEnabled: true,
+                fourthwallVariants: [
+                  makeOption(primary, format, "primary-format", 0),
+                  ...(other ? [makeOption(other, format === "poster" ? "framed" : "poster", "related-format", 1)] : []),
+                  ...(draft.fourthwallVariants || []).filter((option: ProductFourthwallVariant) =>
+                    !["primary-format", "related-format"].includes(option.id)),
+                ],
+              });
+            };
+            return <>
+              <label className="mt-3 block">Primary format
+                <select className={field} value={primaryFormat} onChange={(event) =>
+                  configure(event.target.value === "framed" ? "framed" : "poster", related?.fourthwallProductId)}>
+                  <option value="poster">Poster print</option><option value="framed">Framed print</option>
+                </select>
+              </label>
+              <label className="mt-3 block">Search related {relatedFormat} products
+                <input className={field} value={relatedSearch} onChange={(event) => setRelatedSearch(event.target.value)} />
+              </label>
+              <label className="mt-3 block">Related {relatedFormat} product
+                <select className={field} value={related?.fourthwallProductId || ""} onChange={(event) => configure(primaryFormat, event.target.value)}>
+                  <option value="">None</option>
+                  {fourthwall.products.filter((product) => product.id !== draft.fourthwallProductId &&
+                    (product.id === related?.fourthwallProductId || product.name.toLowerCase().includes(relatedSearch.trim().toLowerCase())))
+                    .map((product) => <option key={product.id} value={product.id} disabled={
+                      settings.printProducts.some((listing) => listing.id !== draft.id &&
+                        (listing.fourthwallProductId === product.id || listing.fourthwallVariants?.some(
+                          (option) => option.fourthwallProductId === product.id)))
+                    }>{product.name}</option>)}
+                </select>
+              </label>
+              <details className="mt-4">
+                <summary>Additional Fourthwall sizes and formats</summary>
+                <FourthwallProductConnection product={draft as ManagedProduct} onChange={update} />
+              </details>
+            </>;
+          })()}
           {fourthwall.error && <p role="alert">Fourthwall catalog could not be loaded.</p>}
         </section>
       )}
@@ -915,7 +976,6 @@ export default function ProductEditor({
                             availableInternationally: false,
                             freeShippingInTurkiye: true,
                             paintedLive: true,
-                            isHundredWindowsProduct: false,
                             fourthwallProductId: undefined,
                             fourthwallProductUrl: undefined,
                             fourthwallLinkType: undefined,
@@ -963,6 +1023,13 @@ export default function ProductEditor({
                 </select>
               </label>
             )}
+            {(kind === "prints" && (isNew || draft.useFourthwallPresentation)) ? (
+              <div className="flex items-center gap-4">
+                {draft.imageUrl && <img src={draft.imageUrl} alt="" className="h-20 w-20 object-contain" />}
+                <div><strong>{draft.name || "Select a Fourthwall product"}</strong>
+                  <p className="text-sm text-ink/60">{draft.description}</p></div>
+              </div>
+            ) : <>
             <label>
               {isMail ? "Mystery Mail name" : "Product title"}
               <input
@@ -1101,8 +1168,9 @@ export default function ProductEditor({
                 </label>
               </>
             )}
+            </>}
           </FormSection>
-          {!isMail && (
+          {!isMail && !(kind === "prints" && (isNew || draft.useFourthwallPresentation)) && (
             <FormSection title="Product images">
               {String(draft.imageUrl || "").startsWith("/api/uploads/") &&
                 !pendingImage && (
@@ -1255,7 +1323,7 @@ export default function ProductEditor({
               </p>
             </FormSection>
           )}
-          <FormSection title={isMail ? "Price and availability" : "Pricing"}>
+          <FormSection title={kind === "prints" ? "Türkiye pricing" : isMail ? "Price and availability" : "Pricing"}>
             <label>
               {kind === "originals"
                 ? "Base price in USD"
@@ -1786,7 +1854,7 @@ export default function ProductEditor({
                   <label className="mt-4 block max-w-sm">
                     Unframed price difference
                     <div className="relative">
-                      <span className="absolute left-3 top-3">+$</span>
+                      <span className="absolute left-3 top-3">₺</span>
                       <input
                         readOnly
                         value="0.00"
@@ -1846,7 +1914,7 @@ export default function ProductEditor({
                           <span>
                             Unframed:{" "}
                             <b>
-                              {formatUsd(
+                              {formatTry(
                                 calculatePrintPrice({
                                   basePriceCents: draft.priceUsdCents,
                                   sizePriceDifferenceCents:
@@ -1861,7 +1929,7 @@ export default function ProductEditor({
                           <span>
                             Framed:{" "}
                             <b>
-                              {formatUsd(
+                              {formatTry(
                                 calculatePrintPrice({
                                   basePriceCents: draft.priceUsdCents,
                                   sizePriceDifferenceCents:
@@ -2023,31 +2091,6 @@ export default function ProductEditor({
               </label>
             </FormSection>
           )}
-          {kind === "prints" && !isMail && !isAceoProduct(draft) && (
-            <FormSection title="Projects">
-              <label className="flex min-h-11 items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={Boolean(draft.isHundredWindowsProduct)}
-                  onChange={(e) =>
-                    update({ isHundredWindowsProduct: e.target.checked })
-                  }
-                />
-                <span>
-                  <strong>Part of 100 Windows / 100 Days</strong>
-                  <span className="mt-1 block text-xs font-normal text-ink/55">
-                    Include this print in Aida’s 100-day window painting
-                    project.
-                  </span>
-                  {draft.isHundredWindowsProduct && (
-                    <span className="mt-2 inline-block rounded-full bg-coral/15 px-2 py-1 text-[10px] font-bold tracking-wider text-coral">
-                      100 WINDOWS
-                    </span>
-                  )}
-                </span>
-              </label>
-            </FormSection>
-          )}
           {kind === "prints" && !isMail && (
             <div className="border border-ink/10 bg-paper p-5 text-sm">
               <strong>
@@ -2062,7 +2105,13 @@ export default function ProductEditor({
               </p>
             </div>
           )}
-          {!isMail && !isAceoProduct(draft) && (
+          {kind === "prints" && !isNew && draft.useFourthwallPresentation && draft.category === "print" && (
+            <details>
+              <summary>Additional Fourthwall sizes and formats</summary>
+              <FourthwallProductConnection product={draft as ManagedProduct} onChange={update} />
+            </details>
+          )}
+          {!isMail && !isAceoProduct(draft) && !(kind === "prints" && (isNew || draft.useFourthwallPresentation)) && (
             <FourthwallProductConnection
               product={draft as ManagedProduct}
               onChange={update}

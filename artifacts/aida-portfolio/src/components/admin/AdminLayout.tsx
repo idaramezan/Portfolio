@@ -74,7 +74,6 @@ const groups = [
     [
       ["/admin/events", "Events", CalendarDays],
       ["/admin/mail-club", "Mail Club", Mails],
-      ["/admin/marketing/100-windows", "100 Windows", Images],
       ["/admin/marketing/event-banner", "Homepage Event Feature", CalendarDays],
       ["/admin/sticker-drop", "Sticker Drop", Sparkles],
       ["/admin/subscribers/featured-letter", "Newsletter", Mails],
