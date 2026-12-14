@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useMemo, useState } from "react";
@@ -127,6 +129,7 @@ export default function Orders() {
     "content-type": "application/json",
     "x-admin-password": password,
   };
+  const [selectedId, setSelectedId] = useState<string>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [query, setQuery] = useState("");
@@ -226,8 +229,8 @@ export default function Orders() {
           </p>
         )}
 
-        <section className="border border-ink/10 bg-paper p-5">
-          <h2 className="font-serif text-2xl">Bank-transfer settings</h2>
+        <details className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer font-semibold">Bank-transfer settings</summary>
           <div className="mt-5 grid gap-5 xl:grid-cols-2">
             {accounts.map((account, index) => (
               <div key={account.currency} className="border border-ink/10 p-4">
@@ -306,7 +309,7 @@ export default function Orders() {
               </div>
             ))}
           </div>
-        </section>
+        </details>
 
         <section>
           <div className="flex flex-wrap gap-3">
@@ -328,8 +331,31 @@ export default function Orders() {
             </select>
           </div>
 
-          <div className="mt-5 space-y-4">
-            {visible.map((order) => (
+          <div className="mt-4 rounded-lg border">
+            <Table className="min-w-[660px]">
+              <TableHeader><TableRow>
+                <TableHead>Order</TableHead><TableHead>Customer</TableHead>
+                <TableHead>Placed</TableHead><TableHead>Total</TableHead>
+                <TableHead>Status</TableHead><TableHead><span className="sr-only">Actions</span></TableHead>
+              </TableRow></TableHeader>
+              <TableBody>
+                {!visible.length && <TableRow><TableCell colSpan={6}>No matching orders.</TableCell></TableRow>}
+                {visible.map((order) => <TableRow key={order.id} data-state={order.id === selectedId ? "selected" : undefined}>
+                  <TableCell className="font-medium">{order.order_number}</TableCell>
+                  <TableCell>{order.customer_full_name}</TableCell>
+                  <TableCell>{dateTime(order.created_at)}</TableCell>
+                  <TableCell>{money(order.grand_total_minor, order.currency)}</TableCell>
+                  <TableCell><Badge variant="secondary">{order.status}</Badge></TableCell>
+                  <TableCell><Button size="sm" variant="outline" aria-expanded={order.id === selectedId}
+                    onClick={() => setSelectedId(order.id === selectedId ? undefined : order.id)}>
+                    {order.id === selectedId ? "Hide details" : "View order"}
+                  </Button></TableCell>
+                </TableRow>)}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-5">
+            {visible.filter((order) => order.id === selectedId).map((order) => (
               <article
                 key={order.id}
                 className="border border-ink/10 bg-paper p-5"
@@ -382,10 +408,7 @@ export default function Orders() {
                   ))}
                 </ul>
 
-                <details className="mt-4 border-t border-ink/10 pt-4">
-                  <summary className="cursor-pointer font-semibold text-coral underline underline-offset-4">
-                    View full order details
-                  </summary>
+                <div className="mt-4 border-t pt-4">
                   <div className="mt-5 grid gap-5 xl:grid-cols-2">
                     <section className="border border-ink/10 bg-ink/[.025] p-4">
                       <h3 className="font-serif text-xl">Customer details</h3>
@@ -574,7 +597,7 @@ export default function Orders() {
                       </div>
                     </section>
                   </div>
-                </details>
+                </div>
 
                 {order.receipt_original_name ? (
                   <button

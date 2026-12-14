@@ -1,3 +1,5 @@
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useState } from "react";
 import type { ManagedProduct } from "@/lib/store";
@@ -47,10 +49,23 @@ export default function ProductDropInterests({ interests, products }: {
     filters.every((key) => !selected[key] || selected[key] === value(entry, key)))
     .sort((first, second) => (Date.parse(second.subscribed_at) - Date.parse(first.subscribed_at)) * (newest ? 1 : -1));
   return <>
-    <h2 className="font-serif text-2xl">Overview</h2>
-    <p>{collectors.size} unique collectors · {interests.filter((entry) => entry.product_id).length} product interests · {new Set(interests.filter((entry) => entry.new_subscriber).map((entry) => entry.email)).size} new newsletter subscribers</p>
-    <p>{["pending", "sent", "failed", "sending", "ineligible", "needs review"].map((status) =>
-      `${[...deliveries.values()].filter((entry) => entry.delivery_status === status).length} ${status}`).join(" · ")}</p>
+    <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
+      {[
+        ["Unique collectors", collectors.size],
+        ["Product interests", interests.filter((entry) => entry.product_id).length],
+        ["New newsletter subscribers", new Set(interests.filter((entry) => entry.new_subscriber).map((entry) => entry.email)).size],
+        ...["pending", "sent", "failed"].map((status) => [
+          `${status[0].toUpperCase()}${status.slice(1)} notifications`,
+          [...deliveries.values()].filter((entry) => entry.delivery_status === status).length,
+        ]),
+      ].map(([label, count]) => <Card key={label} className="py-3"><CardContent className="px-3">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-xl font-semibold tabular-nums">{count}</p>
+      </CardContent></Card>)}
+    </div>
+    <Tabs defaultValue="registrations">
+      <TabsList><TabsTrigger value="registrations">Registrations</TabsTrigger><TabsTrigger value="demand">Product demand</TabsTrigger></TabsList>
+      <TabsContent value="demand">
     <h2 className="mt-5 font-serif text-2xl">Most anticipated products</h2>
     <p className="text-sm text-ink/60">Registered interest, not confirmed orders.</p>
     <ul className="my-3 max-w-xl space-y-2">
@@ -63,7 +78,8 @@ export default function ProductDropInterests({ interests, products }: {
         </li>;
       })}
     </ul>
-    <h2 className="mt-5 font-serif text-2xl">Subscribers &amp; Interests</h2>
+      </TabsContent>
+      <TabsContent value="registrations">
     <div className="my-3 flex flex-wrap gap-2">
       <input className="border p-2" aria-label="Search interests" placeholder="Search interests" value={query} onChange={(event) => setQuery(event.target.value)} />
       <select className="border p-2" aria-label="Sort by registration date" value={newest ? "newest" : "oldest"} onChange={(event) => setNewest(event.target.value === "newest")}>
@@ -81,14 +97,17 @@ export default function ProductDropInterests({ interests, products }: {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }}>Export filtered CSV</button>
     </div>
-    <div className="overflow-x-auto"><Table className="w-full text-left text-sm">
+    <p className="mb-2 text-xs text-muted-foreground">{visible.length} registrations</p>
+    <div className="rounded-lg border"><Table className="min-w-[840px]">
       <TableHeader><TableRow>{headers.map((header) => <TableHead className="p-2" key={header}>{header}</TableHead>)}</TableRow></TableHeader>
-      <TableBody>{visible.map((entry) => <TableRow className="border-t" key={JSON.stringify([entry.drop_id, entry.email, entry.product_id])}>
+      <TableBody>{!visible.length && <TableRow><TableCell colSpan={headers.length}>No matching registrations.</TableCell></TableRow>}{visible.map((entry) => <TableRow className="border-t" key={JSON.stringify([entry.drop_id, entry.email, entry.product_id])}>
         {columns.map((key) => <TableCell className="p-2" key={key}>
           {key === "product_title" && entry.image_url && <img src={entry.image_url} alt="" loading="lazy" className="mr-2 inline-block h-8 w-8 object-cover" />}
           {key === "subscribed_at" ? new Date(entry.subscribed_at).toLocaleString() : value(entry, key) || "—"}
         </TableCell>)}
       </TableRow>)}</TableBody>
     </Table></div>
+      </TabsContent>
+    </Tabs>
   </>;
 }

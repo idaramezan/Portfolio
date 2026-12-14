@@ -1,3 +1,6 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { ArrowDown, ArrowUp, MoreHorizontal, Search } from "lucide-react";
@@ -233,6 +236,7 @@ export default function Catalog({
           />
         </label>
         <select
+          aria-label="Publication status"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
           className="h-11 border border-ink/15 bg-paper px-3"
@@ -253,6 +257,7 @@ export default function Catalog({
           <option value="archived">Archived</option>
         </select>
         <select
+          aria-label="Featured status"
           value={featured}
           onChange={(e) => setFeatured(e.target.value)}
           className="h-11 border border-ink/15 bg-paper px-3"
@@ -262,6 +267,7 @@ export default function Catalog({
           <option value="no">Not featured</option>
         </select>
         <select
+          aria-label="Sort listings"
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           className="h-11 border border-ink/15 bg-paper px-3"
@@ -299,9 +305,11 @@ export default function Catalog({
           </button>
         </div>
       )}
+      <p className="mb-2 text-xs text-muted-foreground">{rows.length} {kind === "originals" ? "artworks" : "listings"}</p>
       {rows.length ? (
-        <div className="overflow-hidden border border-ink/10 bg-paper">
-          <div className="hidden grid-cols-[40px_64px_1fr_110px_120px_110px_160px] gap-3 border-b border-ink/10 bg-ink/5 px-4 py-3 text-xs font-bold uppercase tracking-wider text-ink/50 md:grid">
+        <div className="rounded-lg border bg-card">
+          <Table className="min-w-[660px]">
+          <TableHeader><TableRow><TableHead>
             <input
               type="checkbox"
               checked={
@@ -321,21 +329,16 @@ export default function Catalog({
               }
               aria-label="Select all visible products"
             />
-            <span>Image</span>
-            <span>Product</span>
-            <span>Status</span>
-            <span>{kind === "originals" ? "USD price" : "TRY price"}</span>
-            <span>Availability</span>
-            <span>Actions</span>
-          </div>
+          </TableHead><TableHead>Product</TableHead><TableHead>Status</TableHead>
+          <TableHead>{kind === "originals" ? "USD price" : "TRY price"}</TableHead>
+          <TableHead>Availability</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+          <TableBody>
           {rows.map((x) => {
             const title = x.title || x.name;
             const state = x.status;
             return (
-              <article
-                key={x.id}
-                className="grid gap-3 border-b border-ink/10 p-4 last:border-0 md:grid-cols-[40px_64px_1fr_110px_120px_110px_160px] md:items-center"
-              >
+              <TableRow key={x.id} data-state={selected.includes(x.id) ? "selected" : undefined}>
+                <TableCell>
                 <input
                   type="checkbox"
                   checked={selected.includes(x.id)}
@@ -348,14 +351,16 @@ export default function Catalog({
                   }
                   aria-label={`Select ${title}`}
                 />
+                </TableCell>
+                <TableCell><div className="flex min-w-36 items-center gap-3">
                 {x.coverImage || x.imageUrl ? (
                   <img
                     src={x.coverImage || x.imageUrl}
                     alt=""
-                    className="h-16 w-16 object-cover"
+                    className="size-14 shrink-0 rounded object-cover" loading="lazy"
                   />
                 ) : (
-                  <div className="h-16 w-16 bg-ink/5" />
+                  <div className="size-14 shrink-0 rounded bg-muted" />
                 )}
                 <div>
                   <h2 className="font-semibold">{title}</h2>
@@ -367,19 +372,18 @@ export default function Catalog({
                         : x.dimension}
                   </p>
                 </div>
-                <div>
-                  <StatusBadge status={state} />
-                </div>
-                <span className="font-semibold">
+                </div></TableCell>
+                <TableCell><StatusBadge status={state} /></TableCell>
+                <TableCell className="whitespace-nowrap font-semibold">
                   {formatCurrencyMinor(
                     x.priceUsdCents,
                     kind === "originals" ? "USD" : "TRY",
                   )}
-                </span>
-                <span className="text-sm">
+                </TableCell>
+                <TableCell>
                   {x.available ? "Available" : "Unavailable"}
-                </span>
-                <div className="flex gap-2">
+                </TableCell>
+                <TableCell><div className="flex items-center gap-1">
                   {kind === "prints" && (
                     <div className="flex" aria-label={`Reorder ${title}`}>
                       <button
@@ -421,14 +425,10 @@ export default function Catalog({
                   >
                     Edit
                   </Link>
-                  <details className="relative">
-                    <summary
-                      className="flex min-h-10 min-w-10 cursor-pointer items-center justify-center list-none"
-                      aria-label={`More actions for ${title}`}
-                    >
-                      <MoreHorizontal />
-                    </summary>
-                    <div className="absolute right-0 z-20 w-40 border border-ink/10 bg-paper p-1 shadow-xl">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={`More actions for ${title}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent className="admin-theme" align="end">
+                      <DropdownMenuItem asChild>
                       <a
                         href={
                           kind === "prints"
@@ -441,8 +441,9 @@ export default function Catalog({
                       >
                         Preview
                       </a>
-                      <button
-                        onClick={() => {
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
                           const copy = {
                             ...x,
                             id: `${x.id}-copy-${crypto.randomUUID()}`,
@@ -457,9 +458,9 @@ export default function Catalog({
                         className="w-full px-3 py-2 text-left text-sm"
                       >
                         Duplicate
-                      </button>
-                      <button
-                        onClick={() => {
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
                           productRepository.update(kind, x.id, {
                             featured: !x.featured,
                           } as any);
@@ -468,9 +469,9 @@ export default function Catalog({
                         className="w-full px-3 py-2 text-left text-sm"
                       >
                         {x.featured ? "Remove featured" : "Feature"}
-                      </button>
-                      <button
-                        onClick={() => {
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
                           const published =
                             kind === "originals"
                               ? {
@@ -500,25 +501,26 @@ export default function Catalog({
                         (kind === "originals" ? "available" : "published")
                           ? "Unpublish"
                           : "Publish"}
-                      </button>
-                      <button
-                        onClick={() => archive(x.id)}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => archive(x.id)}
                         className="w-full border-t border-ink/10 px-3 py-2 text-left text-sm"
                       >
                         Archive
-                      </button>
-                      <button
-                        onClick={() => void deleteProducts([x.id])}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => void deleteProducts([x.id])}
                         className="w-full border-t border-ink/10 px-3 py-2 text-left text-sm text-coral"
                       >
                         Delete permanently
-                      </button>
-                    </div>
-                  </details>
-                </div>
-              </article>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div></TableCell>
+              </TableRow>
             );
           })}
+          </TableBody></Table>
         </div>
       ) : (
         <EmptyState

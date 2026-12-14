@@ -29,6 +29,7 @@ export default function ProductDrops({ allInterests = false }: { allInterests?: 
   const [drops, setDrops] = useState<ProductDrop[]>([]);
   const [draft, setDraft] = useState(blank);
   const [message, setMessage] = useState("");
+  const [assignmentQuery, setAssignmentQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [interests, setInterests] = useState<DropInterest[]>([]);
   const refresh = async () => setDrops((await request()).drops);
@@ -57,7 +58,8 @@ export default function ProductDrops({ allInterests = false }: { allInterests?: 
       <Button asChild size="sm" variant="outline"><Link href="/admin/product-drops/interests">Subscribers &amp; Interests</Link></Button>
     }>
       <p className="mb-4 text-muted-foreground">Drops restrict purchases on Aeda Art only. Cancelled drops keep assigned products locked. Manage any separate Fourthwall storefront availability on Fourthwall.</p>
-      <div className="mb-4 overflow-hidden rounded-lg border">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="min-w-0 overflow-hidden rounded-lg border">
         <Table className="min-w-[540px]">
           <TableHeader><TableRow>
             <TableHead>Name</TableHead>
@@ -83,7 +85,7 @@ export default function ProductDrops({ allInterests = false }: { allInterests?: 
           </TableBody>
         </Table>
       </div>
-      <form className="grid max-w-2xl gap-4 border border-ink/15 p-5" onSubmit={async (event) => {
+      <form className="grid min-w-0 gap-4 rounded-lg border bg-card p-4" onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
         try {
@@ -109,16 +111,21 @@ export default function ProductDrops({ allInterests = false }: { allInterests?: 
           <option value="published">Published — purchases open at release</option>
           <option value="cancelled">Cancelled — purchases stay locked</option>
         </select></label>
-        <fieldset><legend>Published Fourthwall listings</legend>
-          {printProducts.filter((product) => product.status === "published" && (product.fourthwallProductId || product.fourthwallVariantGroupEnabled)).map((product) =>
-            <label className="block" key={product.id}><input type="checkbox" checked={draft.product_ids.includes(product.id)} onChange={(event) => setDraft({
+        <fieldset className="min-w-0 rounded-md border p-3">
+          <legend className="px-1 font-medium">Product assignments ({draft.product_ids.length})</legend>
+          <Input className="mb-2" aria-label="Search eligible listings" placeholder="Search published listings" value={assignmentQuery} onChange={(event) => setAssignmentQuery(event.target.value)} />
+          <div className="max-h-48 divide-y overflow-auto">
+          {printProducts.filter((product) => product.status === "published" && (product.fourthwallProductId || product.fourthwallVariantGroupEnabled) && product.name.toLowerCase().includes(assignmentQuery.trim().toLowerCase())).map((product) =>
+            <label className="flex items-center gap-2 py-2" key={product.id}><input type="checkbox" checked={draft.product_ids.includes(product.id)} onChange={(event) => setDraft({
               ...draft,
               product_ids: event.target.checked ? [...draft.product_ids, product.id] : draft.product_ids.filter((id) => id !== product.id),
             })} /> {product.name}</label>,
           )}
+          </div>
         </fieldset>
         <Button type="submit" className="justify-self-start" disabled={saving}>{saving ? "Saving…" : "Save Product Drop"}</Button>
       </form>
+      </div>
       {draft.id && <section className="mt-6">
         <ProductDropInterests key={draft.id} interests={interests} products={printProducts.filter((product) => drops.find((drop) => drop.id === draft.id)?.product_ids.includes(product.id))} />
         <h2 className="mt-5 font-serif text-2xl">Notifications</h2>

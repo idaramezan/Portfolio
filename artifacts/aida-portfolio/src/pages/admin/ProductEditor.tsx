@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useRef, useState } from "react";
@@ -929,8 +930,14 @@ export default function ProductEditor({
           )}
         </section>
       )}
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_300px]">
+        <Tabs defaultValue="information" className="min-w-0">
+          <TabsList className="h-auto w-fit flex-wrap justify-start">
+            <TabsTrigger value="information">Information</TabsTrigger>
+            <TabsTrigger value="pricing">Pricing &amp; inventory</TabsTrigger>
+            <TabsTrigger value="options">Options &amp; channels</TabsTrigger>
+          </TabsList>
+          <TabsContent value="information" forceMount className="space-y-4 data-[state=inactive]:hidden">
           <FormSection
             title={isMail ? "Edition information" : "Product information"}
           >
@@ -1296,6 +1303,8 @@ export default function ProductEditor({
               </p>
             </FormSection>
           )}
+          </TabsContent>
+          <TabsContent value="pricing" forceMount className="space-y-4 data-[state=inactive]:hidden">
           <FormSection title={kind === "prints" ? "Türkiye pricing" : isMail ? "Price and availability" : "Pricing"}>
             <label>
               {kind === "originals"
@@ -1531,6 +1540,8 @@ export default function ProductEditor({
               </>
             )}
           </FormSection>
+          </TabsContent>
+          <TabsContent value="options" forceMount className="space-y-4 data-[state=inactive]:hidden">
           {kind === "prints" && isAceoProduct(draft) && (
             <FormSection title="ACEO format">
               <label>
@@ -2103,7 +2114,8 @@ export default function ProductEditor({
               </p>
             </div>
           )}
-        </div>
+          </TabsContent>
+        </Tabs>
         <aside className="h-fit border border-ink/10 bg-paper p-5 xl:sticky xl:top-24">
           <p className="text-xs font-bold uppercase tracking-wider text-ink/45">
             Publishing
@@ -2253,7 +2265,9 @@ export default function ProductEditor({
               </button>
             )}
           </div>
-          {errors.save && <ErrorText>{errors.save}</ErrorText>}
+          {Object.entries(errors).map(([fieldName, detail]) =>
+            detail && <ErrorText key={fieldName}>{detail}</ErrorText>,
+          )}
           <p aria-live="polite" className="mt-4 text-xs text-ink/50">
             {saving
               ? "Saving…"

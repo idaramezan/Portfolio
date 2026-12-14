@@ -40,9 +40,15 @@ export default function Admin() {
       setCatalogReady(false);
       return;
     }
-    void hydrateShopSettingsFromServer(true).finally(() =>
-      setCatalogReady(true),
-    );
+    let active = true;
+    void hydrateShopSettingsFromServer(true)
+      .catch(() => {
+        if (active) setSyncError("The catalog API could not be reached. Check the API connection and reload.");
+      })
+      .finally(() => {
+        if (active) setCatalogReady(true);
+      });
+    return () => { active = false; };
   }, [authenticated]);
   useEffect(() => {
     const showSyncError = (event: Event) =>
