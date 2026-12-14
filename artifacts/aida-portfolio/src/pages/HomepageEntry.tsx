@@ -32,14 +32,14 @@ export default function HomepageEntry() {
   if (selected === "moving-image")
     return (
       <MovingImageLayout>
-        {selected && shoppingLinks}
+        {shoppingLinks}
         <MovingImage embeddedAsHomepage />
       </MovingImageLayout>
     );
 
   return (
     <Shell>
-      {selected && shoppingLinks}
+      {selected && selected !== "prints" && shoppingLinks}
       {selected === "paintings" || selected === "originals" ? (
         <PaintingsIndex embeddedAsHomepage />
       ) : selected === "prints" ? (

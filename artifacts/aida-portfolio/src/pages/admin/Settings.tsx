@@ -1,3 +1,4 @@
+import FourthwallSync from "@/components/admin/FourthwallSync";
 import { Card as Surface, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "wouter";
 import { Textarea } from "@/components/ui/textarea";
@@ -302,16 +303,7 @@ export default function SettingsPage({
             />
           </dl>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              onClick={() =>
-                fetch("/api/admin/international/refresh", { method: "POST" })
-                  .then((r) => r.json())
-                  .then(setStatus)
-              }
-              className="button-primary"
-            >
-              Refresh products
-            </button>
+            <FourthwallSync />
             <a href="/shop/international/prints" className="button-secondary">
               Preview International
             </a>

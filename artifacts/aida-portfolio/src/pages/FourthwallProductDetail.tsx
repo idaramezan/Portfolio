@@ -87,6 +87,7 @@ export default function FourthwallProductDetail() {
     );
   const variant =
     available.find((item) => item.id === variantId) || available[0];
+  const gallery = variant?.images?.length ? variant.images : product.images;
   const normalizedVariant =
     variant && normalizeFourthwallVariant(product.name, variant);
   const add = async () => {
@@ -101,7 +102,7 @@ export default function FourthwallProductDetail() {
         title: productName,
         format: locale === "tr" ? "Animasyon Ürünü" : "Animation Merch",
         variantName: normalizedVariant?.label || variant.name,
-        imageUrl: product.primaryImage?.url,
+        imageUrl: gallery[0]?.url || product.primaryImage?.url,
         quantity,
         unitAmountMinor: Math.round(variant.price.amount * 100),
         currency: variant.price.currency,
@@ -140,8 +141,8 @@ export default function FourthwallProductDetail() {
       <div className="print-story-detail__layout">
         <div className="print-story-detail__media">
           <ProductImageLightbox
-            images={(product.images.length
-              ? product.images
+            images={(gallery.length
+              ? gallery
               : product.primaryImage
                 ? [product.primaryImage]
                 : []

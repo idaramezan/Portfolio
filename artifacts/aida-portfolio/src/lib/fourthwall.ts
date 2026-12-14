@@ -14,6 +14,7 @@ export interface InternationalProduct {
     id: string;
     name: string;
     rawName?: string;
+    images?: InternationalProduct["images"];
     attributes?: {
       description?: string;
       color?: { name: string; swatch?: string };

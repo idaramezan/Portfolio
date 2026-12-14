@@ -10,7 +10,7 @@ import sharp from "sharp";
 
 const router = Router();
 
-async function ensureProductImagesTable() {
+export async function ensureProductImagesTable() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS product_images (
       id TEXT PRIMARY KEY,

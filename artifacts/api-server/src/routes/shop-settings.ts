@@ -463,7 +463,11 @@ router.get("/shop-settings", async (request, response) => {
       );
     if (settings.printProducts.some((product: Record<string, unknown>) => product.useFourthwallPresentation === true)) {
       const catalog = await getFourthwallCatalog().catch(() => null);
-      const linked = new Map(catalog?.products.map((product) => [product.id, product]));
+      const products = structuredClone(catalog?.products || []);
+      await (await import("../lib/fourthwall-images")).resolveFourthwallImages(products).catch(() => {
+        request.log.warn("Could not resolve stored gallery images");
+      });
+      const linked = new Map(products.map((product) => [product.id, product]));
       settings.printProducts = settings.printProducts.map((product: Record<string, unknown>) => {
         if (product.useFourthwallPresentation !== true) return product;
         const source = linked.get(String(product.fourthwallProductId));
@@ -483,6 +487,26 @@ router.get("/shop-settings", async (request, response) => {
         };
       });
     }
+    const artworkKeys = ["imageUrl", "coverImage", "framedImageUrl", "unframedImageUrl", "galleryImages", "galleryImagesTurkiye", "galleryImagesInternational"];
+    const imageUrls = (product: Record<string, any>) => [
+      ...artworkKeys.flatMap((key) => Array.isArray(product[key]) ? product[key] : [product[key]]),
+      ...(Array.isArray(product.tshirtOptions?.colors) ? product.tshirtOptions.colors : []).map((color: { imageUrl?: string }) => color.imageUrl),
+    ].filter((url): url is string => typeof url === "string" && url.startsWith("https://imgproxy.fourthwall.dev/"));
+    const stored = await (await import("../lib/fourthwall-images")).storedFourthwallImages(
+      [...new Set<string>(settings.printProducts.flatMap(imageUrls))],
+    ).catch(() => new Map<string, string>());
+    if (stored.size) settings.printProducts = settings.printProducts.map((product: Record<string, any>) => {
+      const next = { ...product };
+      const resolve = (url: string) => stored.get(url) ?? url;
+      for (const key of artworkKeys) {
+        if (typeof next[key] === "string") next[key] = resolve(next[key]);
+        else if (Array.isArray(next[key])) next[key] = next[key].map(resolve);
+      }
+      if (Array.isArray(next.tshirtOptions?.colors))
+        next.tshirtOptions = { ...next.tshirtOptions, colors: next.tshirtOptions.colors.map((color: { imageUrl?: string }) =>
+          color.imageUrl ? { ...color, imageUrl: resolve(color.imageUrl) } : color) };
+      return next;
+    });
     const admin = isShopSettingsAdmin(request);
     if (!admin) {
       const locked = await lockedProductIds();

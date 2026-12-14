@@ -19,6 +19,7 @@ type InternationalProduct = {
     id: string;
     name: string;
     rawName: string;
+    images?: InternationalProduct["images"];
     attributes?: {
       description?: string;
       color?: { name: string; swatch?: string };
@@ -89,6 +90,20 @@ function money(amount: number, currency: string) {
     return `${amount.toFixed(2)} ${currency}`;
   }
 }
+function mapImages(input: unknown, name: string): InternationalProduct["images"] {
+  return (Array.isArray(input) ? input : [])
+        .filter(
+          (image: any) =>
+            typeof image?.url === "string" && image.url.startsWith("https://"),
+        )
+        .map((image: any) => ({
+          url: image.url,
+          width: Number(image.width) || undefined,
+          height: Number(image.height) || undefined,
+          alt: decodeHtmlText(image.altText || `${name} product image`),
+        }));
+}
+
 function mapProducts(payload: unknown): InternationalProduct[] {
   if (!payload || typeof payload !== "object")
     throw new Error("Malformed provider response");
@@ -128,6 +143,7 @@ function mapProducts(payload: unknown): InternationalProduct[] {
             id: String(variant.id || variant.name || "variant"),
             name: decodeHtmlText(rawName),
             rawName,
+            images: mapImages(variant.images, raw.name),
             attributes:
               colorName || sizeName || description
                 ? {
@@ -157,17 +173,7 @@ function mapProducts(payload: unknown): InternationalProduct[] {
       const lowest = variants.reduce((a, b) =>
         a.price.amount <= b.price.amount ? a : b,
       );
-      const images = (Array.isArray(raw.images) ? raw.images : [])
-        .filter(
-          (image: any) =>
-            typeof image?.url === "string" && image.url.startsWith("https://"),
-        )
-        .map((image: any) => ({
-          url: image.url,
-          width: Number(image.width) || undefined,
-          height: Number(image.height) || undefined,
-          alt: decodeHtmlText(image.altText || `${raw.name} product image`),
-        }));
+      const images = mapImages(raw.images, raw.name);
       const available = variants.some((x) => x.available);
       const updatedAt = [raw.updatedAt, raw.publishedAt, raw.createdAt].find(
         (value) =>
@@ -199,7 +205,7 @@ function mapProducts(payload: unknown): InternationalProduct[] {
         (Date.parse(a.updatedAt || "") || 0),
     );
 }
-async function refresh() {
+async function refresh(strict = false) {
   lastAttempt = new Date().toISOString();
   const token = process.env.FOURTHWALL_STOREFRONT_TOKEN;
   if (!token || process.env.FOURTHWALL_INTEGRATION_ENABLED === "false")
@@ -248,7 +254,7 @@ async function refresh() {
     };
     return cache;
   } catch (error) {
-    if (cache) {
+    if (cache && !strict) {
       cache.lastError = "Refresh failed";
       return cache;
     }
@@ -266,13 +272,18 @@ router.get("/international", async (req, res) => {
   const enabled = process.env.FOURTHWALL_INTEGRATION_ENABLED !== "false";
   try {
     const data = await getFourthwallCatalog();
+    const products = structuredClone(data.products);
+    if (process.env.DATABASE_URL) {
+      try { await (await import("../lib/fourthwall-images")).resolveFourthwallImages(products); }
+      catch { req.log.warn("Could not read stored Fourthwall images"); }
+    }
     const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === "development" ? "a0019280718" : undefined);
     const admin = expected && req.headers["x-admin-password"] === expected;
     const locked = admin ? new Set<string>() : await (await import("../lib/product-drops")).lockedFourthwallProductIds();
     res.setHeader("Cache-Control", "no-store");
     return res.json({
       enabled,
-      products: data.products.map((product) => {
+      products: products.map((product) => {
         if (!locked.has(product.id)) return product;
         const { id, slug, name, primaryImage, images, updatedAt } = product;
         return { id, slug, name, primaryImage, images, updatedAt, releasePreview: true,
@@ -309,21 +320,37 @@ router.get("/admin/international/status", (_req, res) =>
     lastError: cache?.lastError || null,
   }),
 );
-router.post("/admin/international/refresh", async (_req, res) => {
-  try {
-    cache = null;
-    const data = await refresh();
-    return res.json({
-      ok: true,
-      productCount: data.products.length,
-      fetchedAt: data.fetchedAt,
-    });
-  } catch {
-    return res.status(503).json({
-      ok: false,
-      error: "International products could not be refreshed",
-    });
-  }
+type ImageSync = {
+  phase: "catalog" | "images" | "done" | "error";
+  images?: Awaited<ReturnType<typeof import("../lib/fourthwall-images").syncFourthwallImages>>;
+  error?: string;
+};
+let imageSync: ImageSync = { phase: "done" };
+let lastImageSync: string | null = null;
+router.get("/admin/international/image-sync", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ ...imageSync, lastImageSync });
+});
+router.post("/admin/international/refresh", (req, res) => {
+  const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === "development" ? "a0019280718" : undefined);
+  if (!expected || req.headers["x-admin-password"] !== expected)
+    return res.status(401).json({ error: "Admin authentication required" });
+  if (imageSync.phase === "catalog" || imageSync.phase === "images")
+    return res.status(202).json(imageSync);
+  imageSync = { phase: "catalog" };
+  void (async () => {
+    try {
+      const data = await refresh(true);
+      imageSync = { phase: "images" };
+      const images = await (await import("../lib/fourthwall-images")).syncFourthwallImages(data.products);
+      if (!images.failed) lastImageSync = new Date().toISOString();
+      imageSync = { phase: "done", images };
+    } catch (error) {
+      req.log.error({ error }, "Fourthwall synchronization failed");
+      imageSync = { phase: "error", error: "Fourthwall catalog or persistent image storage could not be synchronized." };
+    }
+  })();
+  return res.status(202).json(imageSync);
 });
 router.delete("/admin/international/cache", (_req, res) => {
   cache = null;

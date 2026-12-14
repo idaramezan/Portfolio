@@ -1,3 +1,4 @@
+import FourthwallSync from "@/components/admin/FourthwallSync";
 import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -81,6 +82,7 @@ export default function FourthwallCatalog() {
   return <AdminLayout title="Print Catalog" actions={
     <Button asChild variant="outline" size="sm"><Link href="/admin/prints">Local listings</Link></Button>
   }>
+    <div className="mb-4"><FourthwallSync /></div>
     <Tabs value={publishedOnly ? "published" : "catalog"} onValueChange={(value) => setPublishedOnly(value === "published")}>
       <TabsList>
         <TabsTrigger value="catalog" aria-controls="fourthwall-results">Fourthwall Catalog</TabsTrigger>

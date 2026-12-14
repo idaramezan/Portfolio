@@ -62,7 +62,7 @@ export default function EditorialProductCard({
             </span>
           )}
         </span>
-        <span className="editorial-product-card__metadata">{metadata}</span>
+        {metadata && <span className="editorial-product-card__metadata">{metadata}</span>}
       </span>
     </>
   );

@@ -1,3 +1,4 @@
+import "./prints-catalog.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import EditorialProductCard from "@/components/EditorialProductCard";
@@ -147,9 +148,9 @@ export default function UnifiedShop({
   }, []);
   if (!destination) {
     return (
-      <main className="unified-shop">
-        <header className="catalog-title section-shell">
-          <h1>{locale === "tr" ? "Sınırlı Baskılar" : "Limited Prints"}</h1>
+      <main className="prints-catalog">
+        <header className="prints-catalog__title">
+          <h1>{locale === "tr" ? "Baskılar ve Ürünler" : "Prints & Goods"}</h1>
         </header>
         <div
           className="section-shell storefront-catalog-skeleton"
@@ -160,8 +161,8 @@ export default function UnifiedShop({
   }
 
   return (
-    <main className="unified-shop">
-      <header className="catalog-title section-shell"><h1>{locale === "tr" ? "Baskılar ve Ürünler" : "Prints & Goods"}</h1></header>
+    <main className="prints-catalog">
+      <header className="prints-catalog__title"><h1>{locale === "tr" ? "Baskılar ve Ürünler" : "Prints & Goods"}</h1></header>
         <ProductCatalogue
           products={settings.printProducts
             .filter(
@@ -233,10 +234,11 @@ function ProductCatalogue({
       .some((option) => option.available && option.product?.available)));
   const availableExternal = externalProducts.filter((product) => product.available && !product.releasePreview && !releases.find(product.id));
   return (
-    <section className="section-shell unified-shop__catalog">
-      <h2 className="mb-3 text-xl">{locale === "tr" ? "Şu anda satışta" : "Available now"}</h2>
+    <div className="prints-catalog__sections">
       {available.length || availableExternal.length ? (
-        <div className="unified-product-grid catalog-gallery-grid">
+        <section>
+          <h2>{locale === "tr" ? "Şu anda satışta" : "Available now"}</h2>
+          <div className="prints-catalog__grid">
           {available.map((product, index) => {
             const linked = international.products.find(
               (item) => item.id === product.fourthwallProductId,
@@ -291,15 +293,13 @@ function ProductCatalogue({
                 key={product.id}
                 href={href}
                 image={
-                  cardVariant?.product?.primaryImage?.url || product.imageUrl
+                  (local ? product.imageUrl : cardVariant?.product?.primaryImage?.url) || linked?.primaryImage?.url || product.imageUrl
                 }
                 alt={product.altText || product.name}
                 imagePriority={index < 3}
                 title={product.name}
                 price={product.releasePreview || releases.find(product.id) ? undefined : price}
-                metadata={product.releasePreview || releases.find(product.id)
-                  ? (locale === "tr" ? "Yakında satışta" : "Coming soon")
-                  : `${kind === "originals" ? (locale === "tr" ? "ORİJİNAL" : "ORIGINAL") : locale === "tr" ? "BASKI" : "PRINT"} · ${isSoldOut(product) ? sold : locale === "tr" ? "MEVCUT" : "AVAILABLE"}`}
+                metadata=""
                 status={isSoldOut(product) ? "sold" : presentation.availability}
                 onNavigate={() =>
                   trackAnalytics("product_view", {
@@ -310,22 +310,21 @@ function ProductCatalogue({
               />
             );
           })}
-          {availableExternal.map((product) => (
-            <InternationalProductCard key={product.id} product={product} />
+          {availableExternal.map((product, index) => (
+            <InternationalProductCard key={product.id} product={product} showMetadata={false} imagePriority={available.length + index < 3} />
           ))}
-        </div>
-      ) : (
-        <p className="unified-shop__empty">{empty}</p>
-      )}
-      {upcoming.length > 0 && <section className="mt-8">
-        <h2 className="mb-3 text-xl">{locale === "tr" ? "Yaklaşan satışlar" : "Upcoming Drops"}</h2>
-        <div className="unified-product-grid catalog-gallery-grid">
-          {upcoming.map((product) => <EditorialProductCard key={product.id}
+          </div>
+        </section>
+      ) : upcoming.length === 0 ? <p>{empty}</p> : null}
+      {upcoming.length > 0 && <section>
+        <h2>{locale === "tr" ? "Yaklaşan satışlar" : "Upcoming Drops"}</h2>
+        <div className="prints-catalog__grid">
+          {upcoming.map((product, index) => <EditorialProductCard key={product.id}
             href={`/shop/prints/${product.slug || product.id}`}
-            image={product.imageUrl} alt={product.altText || product.name} title={product.name}
+            image={international.products.find((entry) => entry.id === product.fourthwallProductId)?.primaryImage?.url || product.imageUrl} imagePriority={!available.length && !availableExternal.length && index < 3} alt={product.altText || product.name} title={product.name}
             metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />)}
         </div>
       </section>}
-    </section>
+    </div>
   );
 }

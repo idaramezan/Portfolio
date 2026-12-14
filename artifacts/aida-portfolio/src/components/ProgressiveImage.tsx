@@ -24,14 +24,16 @@ export default function ProgressiveImage({
 }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [original, setOriginal] = useState(false);
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
+    setOriginal(false);
   }, [src]);
 
   const responsive =
-    src.startsWith("/api/product-images/") && !/\.gif(?:\?|$)/i.test(src);
-  if (failed) return null;
+    !original && src.startsWith("/api/product-images/") && !/\.gif(?:\?|$)/i.test(src);
+  if (failed) return <span className="absolute inset-0 grid place-items-center p-2 text-center text-xs text-neutral-600" role="img" aria-label={alt}>Image unavailable</span>;
 
   return (
     <img
@@ -51,7 +53,7 @@ export default function ProgressiveImage({
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"
       onLoad={() => setLoaded(true)}
-      onError={() => setFailed(true)}
+      onError={() => responsive ? setOriginal(true) : setFailed(true)}
     />
   );
 }
