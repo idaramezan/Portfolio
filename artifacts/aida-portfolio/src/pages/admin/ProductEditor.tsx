@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import SaleEditor from "@/components/admin/SaleEditor";
+import { useInternationalProducts } from "@/hooks/use-international";
 import {
   saveShopSettingsAndWait,
   type ManagedProduct,
@@ -64,6 +65,8 @@ export default function ProductEditor({
   const isNew = id === "new",
     isMail = kind === "studio-mail";
   const [settings, setSettings] = useState(productRepository.getSettings);
+  const fourthwall = useInternationalProducts();
+  const [catalogSearch, setCatalogSearch] = useState("");
   const existing: any = isNew ? null : productRepository.getById(kind, id);
   const uniqueId = () =>
     `${isMail ? "mail" : kind.slice(0, -1)}-${crypto.randomUUID()}`;
@@ -246,6 +249,19 @@ export default function ProductEditor({
       publish ||
       normalizeProductStatus(draft.status, draft.available) === "published";
     const next: Record<string, string> = {};
+    if (
+      kind === "prints" &&
+      isNew &&
+      draft.fourthwallProductId &&
+      productRepository.getSettings().printProducts.some(
+        (product) =>
+          product.fourthwallProductId === draft.fourthwallProductId ||
+          product.fourthwallVariants?.some(
+            (variant) => variant.fourthwallProductId === draft.fourthwallProductId,
+          ),
+      )
+    )
+      next.title = "This Fourthwall product is already linked. Edit its existing listing instead.";
     const title = draft.title || draft.name;
     if (!title?.trim()) next.title = "Title is required";
     if (
@@ -661,6 +677,80 @@ export default function ProductEditor({
     );
   return (
     <AdminLayout title={title}>
+      {kind === "prints" && isNew && (
+        <section className="mb-6 border border-ink/15 bg-paper p-5">
+          <h2 className="font-serif text-2xl">Fourthwall Catalog</h2>
+          <p className="mt-2 text-sm">
+            Choose a Fourthwall product to reuse its title, description and images.
+            Set its Türkiye price and local options before publishing.
+          </p>
+          <label className="mt-3 block">
+            Search Fourthwall products
+            <input
+              className={field}
+              value={catalogSearch}
+              onChange={(event) => setCatalogSearch(event.target.value)}
+            />
+          </label>
+          <label className="mt-3 block">
+            Fourthwall product
+            <select
+              className={field}
+              disabled={fourthwall.loading || fourthwall.error}
+              value={draft.fourthwallProductId || ""}
+              onChange={(event) => {
+                const product = fourthwall.products.find(
+                  (candidate) => candidate.id === event.target.value,
+                );
+                if (!product) return;
+                const gallery = product.images
+                  .map((image) => image.url)
+                  .filter((url) => url !== product.primaryImage?.url);
+                update({
+                  name: product.name,
+                  description: product.description || "",
+                  fullDescription: product.description || "",
+                  imageUrl: product.primaryImage?.url || "",
+                  altText: product.primaryImage?.alt || product.name,
+                  galleryImagesTurkiye: gallery,
+                  galleryImagesInternational: gallery,
+                  fourthwallProductId: product.id,
+                  fourthwallProductUrl: product.externalUrl,
+                  fourthwallLinkType: "exact",
+                  useFourthwallPresentation: true,
+                  availableInternationally: true,
+                });
+              }}
+            >
+              <option value="" disabled>
+                {fourthwall.loading ? "Loading catalog…" : "Select a product"}
+              </option>
+              {fourthwall.products
+                .filter((product) =>
+                  product.id === draft.fourthwallProductId ||
+                  product.name.toLowerCase().includes(catalogSearch.trim().toLowerCase()),
+                )
+                .map((product) => {
+                  const linked = settings.printProducts.some(
+                    (entry) =>
+                      entry.fourthwallProductId === product.id ||
+                      entry.fourthwallVariants?.some(
+                        (variant) => variant.fourthwallProductId === product.id,
+                      ),
+                  );
+                  return (
+                    <option key={product.id} value={product.id} disabled={linked}>
+                      {product.name} · {product.price.formatted}
+                      {linked ? " · Already linked" : ""}
+                      {!product.available ? " · Unavailable on Fourthwall" : ""}
+                    </option>
+                  );
+                })}
+            </select>
+          </label>
+          {fourthwall.error && <p role="alert">Fourthwall catalog could not be loaded.</p>}
+        </section>
+      )}
       {isMail && (
         <section className="mb-6 border border-ink/10 bg-paper p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-ink/45">

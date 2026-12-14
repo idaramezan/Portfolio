@@ -258,11 +258,14 @@ async function refresh() {
   }
 }
 
+export async function getFourthwallCatalog() {
+  return cache && cache.expiresAt > Date.now() ? cache : refresh();
+}
+
 router.get("/international", async (_req, res) => {
   const enabled = process.env.FOURTHWALL_INTEGRATION_ENABLED !== "false";
   try {
-    const data =
-      cache && cache.expiresAt > Date.now() ? cache : await refresh();
+    const data = await getFourthwallCatalog();
     return res.json({
       enabled,
       products: data.products,

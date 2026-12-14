@@ -5,6 +5,7 @@ import {
   type Response,
 } from "express";
 import { pool } from "@workspace/db";
+import { getFourthwallCatalog } from "./international";
 
 const router = Router();
 const ACEO_DIMENSION = "6.4 × 8.9 cm · 2.5 × 3.5 in";
@@ -398,6 +399,28 @@ router.get("/shop-settings", async (request, response) => {
         "UPDATE shop_settings SET payload=$1::jsonb,updated_at=NOW() WHERE id='primary'",
         [JSON.stringify(settings)],
       );
+    if (settings.printProducts.some((product: Record<string, unknown>) => product.useFourthwallPresentation === true)) {
+      const catalog = await getFourthwallCatalog().catch(() => null);
+      const linked = new Map(catalog?.products.map((product) => [product.id, product]));
+      settings.printProducts = settings.printProducts.map((product: Record<string, unknown>) => {
+        if (product.useFourthwallPresentation !== true) return product;
+        const source = linked.get(String(product.fourthwallProductId));
+        if (!source) return product;
+        const gallery = source.images
+          .map((image) => image.url)
+          .filter((url) => url !== source.primaryImage?.url);
+        return {
+          ...product,
+          name: source.name,
+          description: source.description || "",
+          fullDescription: source.description || "",
+          imageUrl: source.primaryImage?.url || product.imageUrl,
+          altText: source.primaryImage?.alt || source.name,
+          galleryImagesTurkiye: source.images.length ? gallery : product.galleryImagesTurkiye,
+          galleryImagesInternational: source.images.length ? gallery : product.galleryImagesInternational,
+        };
+      });
+    }
     response.setHeader("Cache-Control", "no-store");
     return response.json({
       settings,

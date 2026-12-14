@@ -354,6 +354,7 @@ export interface ManagedProduct {
   };
   printOptionWarnings?: string[];
   fourthwallProductId?: string;
+  useFourthwallPresentation?: boolean;
   fourthwallProductUrl?: string;
   fourthwallLinkType?: "exact" | "edition" | "related";
   fourthwallVariantGroupEnabled?: boolean;
