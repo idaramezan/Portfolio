@@ -348,7 +348,7 @@ export default function Orders() {
                   <TableCell><Badge variant="secondary">{order.status}</Badge></TableCell>
                   <TableCell><Button size="sm" variant="outline" aria-expanded={order.id === selectedId}
                     onClick={() => setSelectedId(order.id === selectedId ? undefined : order.id)}>
-                    {order.id === selectedId ? "Hide details" : "View order"}
+                    {order.id === selectedId ? "Hide details" : "View full order details"}
                   </Button></TableCell>
                 </TableRow>)}
               </TableBody>
