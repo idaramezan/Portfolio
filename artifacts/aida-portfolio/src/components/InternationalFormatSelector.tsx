@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import MobilePurchaseBar from "@/components/MobilePurchaseBar";
 import { Check, Minus, Plus } from "lucide-react";
 import type { InternationalProduct } from "@/lib/fourthwall";
 import {
@@ -46,6 +47,7 @@ const words = {
 } as const;
 
 export type SelectedFourthwallMedia = {
+  price?: string;
   format?: string;
   optionId: string;
   images: Array<{ src: string; alt: string }>;
@@ -109,7 +111,10 @@ export default function InternationalFormatSelector({
   const initial = getDefaultOptionForFormat(options, initialFormat || "");
   const [selectedId, setSelectedId] = useState(initial?.id || "");
   const [variantId, setVariantId] = useState("");
+  const [needsSize, setNeedsSize] = useState(false);
+  const [sizeNotice, setSizeNotice] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const purchaseButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
@@ -121,7 +126,7 @@ export default function InternationalFormatSelector({
         option.available &&
         option.product?.available,
     ) || getDefaultOptionForFormat(options, format);
-  const sizeOptions = getPurchasableFourthwallOptions(formatOptions).flatMap((option) => {
+  const sizesFor = (formatName: string) => getPurchasableFourthwallOptions(getOptionsForFormat(options, formatName)).flatMap((option) => {
     const variants = option.product?.variants.filter((variant) => variant.available) || [];
     const labeled = variants.filter((variant) => variant.attributes?.size?.name?.trim());
     if (new Set(labeled.map((variant) => variant.attributes?.size?.name?.trim())).size > 1)
@@ -131,14 +136,15 @@ export default function InternationalFormatSelector({
   }).filter((choice, index, choices) =>
     choices.findIndex((entry) => entry.label === choice.label) === index,
   );
+  const sizeOptions = sizesFor(format);
   const showSizes = sizeOptions.length > 1;
-  const currentSize = showSizes
+  const currentSize = needsSize ? undefined : showSizes
     ? sizeOptions.find((choice) => choice.option.id === selected?.id && choice.variant.id === variantId)
       || sizeOptions.find((choice) => choice.option.id === selected?.id)
       || sizeOptions[0]
     : sizeOptions.find((choice) => choice.option.id === selected?.id);
   const activeOption = currentSize?.option || selected;
-  const activeVariant = currentSize?.variant || activeOption?.product?.variants.find((variant) => variant.available);
+  const activeVariant = needsSize ? undefined : currentSize?.variant || activeOption?.product?.variants.find((variant) => variant.available);
 
   useEffect(() => {
     if (!availableFormats.includes(format))
@@ -147,17 +153,32 @@ export default function InternationalFormatSelector({
   useLayoutEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
     onMediaChange?.({
+      price: activeVariant?.price.formatted,
       format: activeOption?.variantType,
       optionId: activeOption?.id || "",
       images: getFourthwallDisplayImages(activeOption, product.name),
     });
-  }, [selected?.id, activeOption?.id, activeOption?.product]);
+  }, [selected?.id, activeOption?.id, activeOption?.product, activeVariant?.price.formatted]);
 
   const chooseFormat = (nextFormat: string) => {
+    if (nextFormat === format) return;
     const next = getDefaultOptionForFormat(options, nextFormat);
+    const candidates = sizesFor(nextFormat);
+    const previousLabel = currentSize?.label || activeOption?.sizeLabel || activeVariant?.attributes?.size?.name;
+    const dimensions = (label?: string) => label?.toLowerCase().replace(/\s+/g, "").replaceAll("×", "x").replace(/inches|inch|"/g, "in").match(/^\d+(?:\.\d+)?x\d+(?:\.\d+)?(?:cm|in|mm)$/)?.[0];
+    const previousDimensions = dimensions(previousLabel);
+    const matching = previousDimensions && candidates.find((choice) => dimensions(choice.label) === previousDimensions);
+    const choice = matching || (candidates.length === 1 ? candidates[0] : undefined);
+    const requireSize = !choice && candidates.length > 1;
+    setNeedsSize(requireSize);
+    setSizeNotice(requireSize
+      ? locale === "tr" ? "Bu formatta önceki boyut mevcut değil. Başka bir boyut seçin." : "Your selected size is not available in this format. Please choose another size."
+      : previousLabel && choice && !matching
+        ? locale === "tr" ? "Boyut değişti. Sipariş vermeden önce yeni boyutu kontrol edin." : "The size changed. Please check the new dimensions before ordering."
+        : "");
     setFormat(nextFormat);
-    setSelectedId(next?.id || "");
-    setVariantId("");
+    setSelectedId(choice?.option.id || next?.id || "");
+    setVariantId(choice?.variant.id || "");
     setQuantity(1);
     setError("");
   };
@@ -263,6 +284,8 @@ export default function InternationalFormatSelector({
                 onClick={() => {
                   setSelectedId(option.id);
                   setVariantId(variant.id);
+                  setNeedsSize(false);
+                  setSizeNotice("");
                   setQuantity(1);
                   setError("");
                 }}
@@ -279,11 +302,14 @@ export default function InternationalFormatSelector({
           })}
         </div>
       </fieldset>}
+      {sizeNotice && <p role="status" className="mt-2 text-sm">{sizeNotice}</p>}
+      {!showSizes && activeVariant && (currentSize?.label || activeOption?.sizeLabel || activeVariant.attributes?.size?.name) &&
+        <p className="mt-2 text-sm">{locale === "tr" ? "Boyut:" : "Size:"} {currentSize?.label || activeOption?.sizeLabel || activeVariant.attributes?.size?.name}</p>}
       {activeVariant && (
         <>
-          <strong className="international-formats__price">
+          {!onMediaChange && <strong className="international-formats__price">
             {activeVariant.price.formatted}
-          </strong>
+          </strong>}
           {!purchaseLocked && <>
           <div className="international-formats__quantity">
             <span>{text.quantity}</span>
@@ -310,6 +336,7 @@ export default function InternationalFormatSelector({
           <button
             type="button"
             className="button-primary product-detail__cta"
+            ref={purchaseButton}
             disabled={busy || added}
             onClick={() => void add()}
           >
@@ -324,10 +351,12 @@ export default function InternationalFormatSelector({
               text.add
             )}
           </button>
+          <MobilePurchaseBar button={purchaseButton} disabled={busy || added}
+            price={activeVariant.price.formatted} label={text.add} onAdd={() => void add()} />
           </>}
         </>
       )}
-      {!activeVariant && (
+      {!activeVariant && !needsSize && (
         <p className="international-formats__unavailable">{text.unavailable}</p>
       )}
       {error && (

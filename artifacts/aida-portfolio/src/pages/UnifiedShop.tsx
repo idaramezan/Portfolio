@@ -225,19 +225,19 @@ function ProductCatalogue({
             ? product.availableInTurkiye !== false
             : product.releasePreview || hasConfiguredFourthwallOptions(product),
         );
+  const upcoming = visible.filter((product) => !isSoldOut(product) &&
+    releases.find(product.id)?.status === "published");
+  const available = visible.filter((product) => !product.releasePreview &&
+    !releases.find(product.id) && !isSoldOut(product) &&
+    (local || kind === "originals" || getFourthwallVariants(product, international.products, international.shopUrl)
+      .some((option) => option.available && option.product?.available)));
+  const availableExternal = externalProducts.filter((product) => product.available && !product.releasePreview && !releases.find(product.id));
   return (
     <section className="section-shell unified-shop__catalog">
-      {visible.length || externalProducts.length ? (
+      <h2 className="mb-3 text-xl">{locale === "tr" ? "Şu anda satışta" : "Available now"}</h2>
+      {available.length || availableExternal.length ? (
         <div className="unified-product-grid catalog-gallery-grid">
-          {visible.map((product, index) => {
-            if (product.releasePreview || releases.find(product.id))
-              return <EditorialProductCard key={product.id}
-                href={`/shop/prints/${product.slug || product.id}`}
-                image={product.imageUrl}
-                alt={product.altText || product.name}
-                imagePriority={index < 3}
-                title={product.name}
-                metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />;
+          {available.map((product, index) => {
             const linked = international.products.find(
               (item) => item.id === product.fourthwallProductId,
             );
@@ -310,13 +310,22 @@ function ProductCatalogue({
               />
             );
           })}
-          {externalProducts.map((product) => (
+          {availableExternal.map((product) => (
             <InternationalProductCard key={product.id} product={product} />
           ))}
         </div>
       ) : (
         <p className="unified-shop__empty">{empty}</p>
       )}
+      {upcoming.length > 0 && <section className="mt-8">
+        <h2 className="mb-3 text-xl">{locale === "tr" ? "Yaklaşan satışlar" : "Upcoming Drops"}</h2>
+        <div className="unified-product-grid catalog-gallery-grid">
+          {upcoming.map((product) => <EditorialProductCard key={product.id}
+            href={`/shop/prints/${product.slug || product.id}`}
+            image={product.imageUrl} alt={product.altText || product.name} title={product.name}
+            metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />)}
+        </div>
+      </section>}
     </section>
   );
 }

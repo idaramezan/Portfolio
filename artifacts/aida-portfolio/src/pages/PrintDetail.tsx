@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import MobilePurchaseBar from "@/components/MobilePurchaseBar";
 import { Link, useRoute } from "wouter";
 import { Check, Minus, PackageCheck, Plus } from "lucide-react";
 import { useShopSettings } from "@/hooks/use-shop-settings";
@@ -107,6 +108,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
   const [framing, setFraming] = useState<PrintFraming>("unframed");
   const [colorId, setColorId] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const purchaseButton = useRef<HTMLButtonElement>(null);
   const [added, setAdded] = useState(false);
   const [purchaseError, setPurchaseError] = useState("");
   const [internationalMedia, setInternationalMedia] = useState<
@@ -431,9 +433,12 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                     : "AIDA'S STUDIO GOODS"}
             </p>
             <h1>{product.name}</h1>
-            {!preview && shortDescription && (
-              <p className="print-story-detail__intro">{shortDescription}</p>
-            )}
+            {isTürkiye && !sold && <p className="mt-3 text-2xl">
+              {baseSale.discountAmountMinor > 0 && <Money baseAmountUsdCents={pricing.unitPriceCents + baseSale.discountAmountMinor} canonicalCurrency="TRY" className="mr-3 text-base line-through" />}
+              <Money baseAmountUsdCents={pricing.unitPriceCents} canonicalCurrency="TRY" />
+            </p>}
+            {!isTürkiye && destination && selectedInternationalMedia?.price && !sold &&
+              <p className="mt-3 text-2xl">{selectedInternationalMedia.price}</p>}
             {preview ? (drop && <ProductDropSignup key={drop.id} drop={drop} now={releases.now} productId={product.id} locale={locale}
                 country={destination?.countryCode} />) : <div className="print-story-detail__purchase-intro">
               <p className="eyebrow">
@@ -590,42 +595,6 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                       </p>
                     )}
 
-                  {(capabilities.isArtPrint ? Boolean(size) : true) && (
-                    <section className="mt-6 border-t border-ink/10 pt-6">
-                      <p className="eyebrow">
-                        {locale === "tr" ? "FİYAT" : "PRICE"}
-                      </p>
-                      {baseSale.status === "active" ? (
-                        <div className="mt-2">
-                          <Money
-                            baseAmountUsdCents={originalPrintUnit}
-                            canonicalCurrency="TRY"
-                            className="block text-sm text-ink/45 line-through"
-                          />
-                          <Money
-                            baseAmountUsdCents={discountedPrintUnit}
-                            canonicalCurrency="TRY"
-                            className="mt-1 block font-sans text-3xl font-bold text-green"
-                          />
-                          <p className="mt-1 text-sm font-semibold text-coral">
-                            {baseSale.percentage}%{" "}
-                            {locale === "tr" ? "indirim" : "off"} ·{" "}
-                            {locale === "tr" ? "Tasarruf" : "Save"}{" "}
-                            <Money
-                              baseAmountUsdCents={baseSale.discountAmountMinor}
-                              canonicalCurrency="TRY"
-                            />
-                          </p>
-                        </div>
-                      ) : (
-                        <Money
-                          baseAmountUsdCents={discountedPrintUnit}
-                          canonicalCurrency="TRY"
-                          className="mt-2 block font-sans text-3xl font-bold"
-                        />
-                      )}
-                    </section>
-                  )}
 
                   {capabilities.supportsFraming &&
                     size &&
@@ -824,6 +793,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   <button
                     type="button"
                     className={`button-primary mt-6 w-full ${added ? "!bg-green !text-paper" : ""}`}
+                    ref={purchaseButton}
                     disabled={!canAdd || added}
                     onClick={addConfiguredProduct}
                   >
@@ -838,6 +808,9 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                       "Add to basket"
                     )}
                   </button>
+                  {canAdd && <MobilePurchaseBar button={purchaseButton} disabled={added}
+                    price={<Money baseAmountUsdCents={pricing.unitPriceCents} canonicalCurrency="TRY" />}
+                    label={locale === "tr" ? "Sepete ekle" : "Add to basket"} onAdd={addConfiguredProduct} />}
                   {purchaseError && (
                     <p
                       role="alert"
@@ -884,7 +857,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                 </>
               )}
             </div>}
-            {!preview && fullDescription && fullDescription !== shortDescription && (
+            {!preview && fullDescription && (
               <div className="print-story-detail__full">
                 <h2>{c.short}</h2>
                 <p>{fullDescription}</p>

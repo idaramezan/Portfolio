@@ -296,7 +296,7 @@ export default function CartDrawer({
         )}
       />
       <aside
-        aria-label={`${region === "TR" ? "Türkiye" : "International originals"} collection basket`}
+        aria-label={locale === "tr" ? "Sepetiniz" : "Your basket"}
         className={cn(
           "basket-drawer-panel absolute right-0 top-0 h-full w-full overflow-y-auto border-l border-ink/10 bg-paper shadow-2xl transition-transform sm:w-[480px]",
           open ? "translate-x-0" : "translate-x-full",
@@ -304,11 +304,8 @@ export default function CartDrawer({
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-ink/10 bg-paper px-6 pb-5 pt-[calc(1.25rem+env(safe-area-inset-top))]">
           <div>
-            <p className="eyebrow">
-              {region === "TR" ? "Türkiye" : "International originals"}
-            </p>
             <h2 className="text-3xl">
-              {locale === "tr" ? "Koleksiyon Sepeti" : "Collection Basket"}
+              {locale === "tr" ? "Sepetiniz" : "Your basket"}
             </h2>
           </div>
           <button

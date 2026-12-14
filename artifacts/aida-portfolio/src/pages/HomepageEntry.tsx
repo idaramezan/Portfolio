@@ -7,9 +7,16 @@ import { PaintingsIndex } from "@/pages/Collections";
 import { MovingImage, MovingImageLayout } from "@/pages/MovingImage";
 import PortfolioHome from "@/pages/PortfolioHome";
 import UnifiedShop from "@/pages/UnifiedShop";
+import { Link } from "wouter";
+import { useLocale } from "@/lib/locale";
 
 export default function HomepageEntry() {
   const settings = useShopSettings();
+  const { locale } = useLocale();
+  const shoppingLinks = <nav aria-label={locale === "tr" ? "Mağaza" : "Shop"} className="section-shell flex flex-wrap gap-3 py-3">
+    <Link href="/shop?category=prints" className="button-primary">{locale === "tr" ? "Baskıları incele" : "Shop Prints"}</Link>
+    <Link href="/paintings" className="button-link">{locale === "tr" ? "Orijinalleri keşfet" : "Explore Originals"}</Link>
+  </nav>;
   const now = useServerNow();
   const preview = new URLSearchParams(window.location.search).get("homepage-preview");
   const selected = isHomepagePage(preview)
@@ -25,12 +32,14 @@ export default function HomepageEntry() {
   if (selected === "moving-image")
     return (
       <MovingImageLayout>
+        {shoppingLinks}
         <MovingImage embeddedAsHomepage />
       </MovingImageLayout>
     );
 
   return (
     <Shell>
+      {shoppingLinks}
       {selected === "paintings" || selected === "originals" ? (
         <PaintingsIndex embeddedAsHomepage />
       ) : selected === "prints" ? (

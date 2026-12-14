@@ -29,7 +29,10 @@ export default function ProductDropSignup({ drop, productId, now, locale, countr
           </div>
         ))}
       </div>
-      <time dateTime={drop.release_at}>{new Date(drop.release_at).toLocaleString(locale, { dateStyle: "full", timeStyle: "short" })}</time>
+      <time dateTime={drop.release_at}>{new Intl.DateTimeFormat(locale, {
+        timeZone: "Europe/Istanbul", year: "numeric", month: "long", day: "numeric",
+        hour: "numeric", minute: "2-digit",
+      }).format(new Date(drop.release_at))} — {tr ? "İstanbul saati" : "Istanbul time"} (UTC+3)</time>
       {drop.description && <p className="mt-2">{drop.description}</p>}
       <p className="mt-3 font-semibold">{tr ? "Satışı kaçırma." : "Don’t miss the release."}</p>
       {state === "done" ? (

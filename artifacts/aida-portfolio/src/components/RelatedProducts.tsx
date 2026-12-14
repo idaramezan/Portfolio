@@ -1,4 +1,5 @@
 import ProductPrice from "@/components/ProductPrice";
+import { useProductDrops } from "@/hooks/use-product-drops";
 import { useInternationalProducts } from "@/hooks/use-international";
 import { useShopSettings } from "@/hooks/use-shop-settings";
 import { getArtworkImage } from "@/lib/assets";
@@ -48,6 +49,7 @@ export default function RelatedProducts({
   const international = useInternationalProducts();
   const { destination, isTürkiye } = useShippingDestination();
   const { locale } = useLocale();
+  const releases = useProductDrops();
   if (currentProduct.kind === "original" && destination && !isTürkiye)
     return null;
   const source =
@@ -60,6 +62,10 @@ export default function RelatedProducts({
         product.id !== currentProduct.id &&
         productType(product) === productType(currentProduct) &&
         isPurchasable(product) &&
+        !product.releasePreview && !releases.find(product.id) &&
+        (isTürkiye ? product.availableInTurkiye !== false :
+          getFourthwallVariants(product, international.products, international.shopUrl)
+            .some((option) => option.available && option.product?.available)) &&
         Boolean(product.name?.trim()),
     )
     .sort(newestFirst)
