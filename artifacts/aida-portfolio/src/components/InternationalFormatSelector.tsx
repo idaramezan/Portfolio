@@ -86,10 +86,12 @@ export default function InternationalFormatSelector({
   onMediaChange,
   originalOption,
   purchaseLocked = false,
+  availabilityUnknown = false,
   maxQuantity = 99,
 }: {
   product: ManagedProduct;
   originalOption?: ReactNode;
+  availabilityUnknown?: boolean;
   catalogue: InternationalProduct[];
   shopUrl: string | null;
   countryCode: string;
@@ -129,8 +131,8 @@ export default function InternationalFormatSelector({
         option.available &&
         option.product?.available,
     ) || getDefaultOptionForFormat(options, format);
-  const sizesFor = (formatName: string) => getPurchasableFourthwallOptions(getOptionsForFormat(options, formatName)).flatMap((option) => {
-    const variants = option.product?.variants.filter((variant) => variant.available) || [];
+  const sizesFor = (formatName: string) => getOptionsForFormat(options, formatName).flatMap((option) => {
+    const variants = option.product?.variants.slice().sort((a, b) => Number(b.available) - Number(a.available)) || [];
     const labeled = variants.filter((variant) => variant.attributes?.size?.name?.trim());
     if (new Set(labeled.map((variant) => variant.attributes?.size?.name?.trim())).size > 1)
       return labeled.map((variant) => ({ option, variant, label: variant.attributes!.size!.name.trim() }));
@@ -144,10 +146,11 @@ export default function InternationalFormatSelector({
   const currentSize = needsSize ? undefined : showSizes
     ? sizeOptions.find((choice) => choice.option.id === selected?.id && choice.variant.id === variantId)
       || sizeOptions.find((choice) => choice.option.id === selected?.id)
-      || sizeOptions[0]
+      || sizeOptions.find(({ option, variant }) => option.available && variant.available)
     : sizeOptions.find((choice) => choice.option.id === selected?.id);
   const activeOption = currentSize?.option || selected;
   const activeVariant = needsSize ? undefined : currentSize?.variant || activeOption?.product?.variants.find((variant) => variant.available);
+  const soldOut = locale === "tr" ? "Tükendi" : "Sold out";
 
   useEffect(() => {
     if (!availableFormats.includes(format))
@@ -166,7 +169,7 @@ export default function InternationalFormatSelector({
   const chooseFormat = (nextFormat: string) => {
     if (nextFormat === format) return;
     const next = getDefaultOptionForFormat(options, nextFormat);
-    const candidates = sizesFor(nextFormat);
+    const candidates = sizesFor(nextFormat).filter(({ option, variant }) => option.available && variant.available);
     const previousLabel = currentSize?.label || activeOption?.sizeLabel || activeVariant?.attributes?.size?.name;
     const dimensions = (label?: string) => label?.toLowerCase().replace(/\s+/g, "").replaceAll("×", "x").replace(/inches|inch|"/g, "in").match(/^\d+(?:\.\d+)?x\d+(?:\.\d+)?(?:cm|in|mm)$/)?.[0];
     const previousDimensions = dimensions(previousLabel);
@@ -188,7 +191,7 @@ export default function InternationalFormatSelector({
   const add = async () => {
     const selected = activeOption;
     const fourthwallVariant = activeVariant;
-    if (purchaseLocked || !selected?.product || !fourthwallVariant || busy || !selected.available)
+    if (availabilityUnknown || purchaseLocked || !selected?.product || !fourthwallVariant?.available || busy || !selected.available)
       return;
     setBusy(true);
     setError("");
@@ -267,7 +270,7 @@ export default function InternationalFormatSelector({
                 <b>
                   {lowest
                     ? `${varies ? text.from + " " : ""}${lowest.formatted}`
-                    : text.unavailable}
+                    : formatItems.some(({ product }) => product?.variants.some((variant) => variant.availabilityKnown === false)) ? text.unavailable : soldOut}
                 </b>
               </button>
             );
@@ -285,6 +288,7 @@ export default function InternationalFormatSelector({
                 key={`${option.id}-${variant.id}`}
                 type="button"
                 aria-pressed={checked}
+                disabled={!variant.available || !option.available}
                 onClick={() => {
                   setSelectedId(option.id);
                   setVariantId(variant.id);
@@ -299,13 +303,14 @@ export default function InternationalFormatSelector({
                   {label}
                 </span>
                 <small>
-                  {variant.price.formatted}
+                  {variant.available && option.available ? variant.price.formatted : soldOut}
                 </small>
               </button>
             );
           })}
         </div>
       </fieldset>}
+      {availabilityUnknown && <p role="status">{locale === "tr" ? "Stok durumu doğrulanamadı. Lütfen tekrar deneyin." : "We couldn’t confirm availability right now. Please try again."}</p>}
       {sizeNotice && <p role="status" className="mt-2 text-sm">{sizeNotice}</p>}
       {!showSizes && activeVariant && (currentSize?.label || activeOption?.sizeLabel || activeVariant.attributes?.size?.name) &&
         <p className="mt-2 text-sm">{locale === "tr" ? "Boyut:" : "Size:"} {currentSize?.label || activeOption?.sizeLabel || activeVariant.attributes?.size?.name}</p>}
@@ -341,7 +346,7 @@ export default function InternationalFormatSelector({
             type="button"
             className="button-primary product-detail__cta"
             ref={purchaseButton}
-            disabled={busy || added}
+            disabled={busy || added || !activeVariant.available || availabilityUnknown}
             onClick={() => void add()}
           >
             {added ? (
@@ -355,7 +360,7 @@ export default function InternationalFormatSelector({
               text.add
             )}
           </button>
-          <MobilePurchaseBar button={purchaseButton} disabled={busy || added}
+          <MobilePurchaseBar button={purchaseButton} disabled={busy || added || !activeVariant.available || availabilityUnknown}
             price={activeVariant.price.formatted} label={text.add} onAdd={() => void add()} />
           </>}
         </>

@@ -1,3 +1,4 @@
+import { fourthwallAvailability } from "../lib/fourthwall-availability";
 import { Router } from "express";
 
 const router = Router();
@@ -26,6 +27,7 @@ type InternationalProduct = {
       size?: { name: string };
     };
     available: boolean;
+    availabilityKnown?: boolean;
     price: { amount: number; currency: string; formatted: string };
   }[];
   externalUrl: string;
@@ -137,6 +139,7 @@ function mapProducts(payload: unknown): InternationalProduct[] {
         const description = decodeHtmlText(
           variant?.attributes?.description,
         ).trim();
+        const availability = fourthwallAvailability(variant.stock, variant.state?.type, raw.state?.type);
         const rawName = String(variant.name || "Standard");
         return [
           {
@@ -162,9 +165,8 @@ function mapProducts(payload: unknown): InternationalProduct[] {
                     ...(sizeName ? { size: { name: sizeName } } : {}),
                   }
                 : undefined,
-            available:
-              variant.stock?.inStock !== false &&
-              variant.state?.type !== "SOLD_OUT",
+            availabilityKnown: availability !== undefined,
+            available: availability === true,
             price: { amount, currency, formatted: money(amount, currency) },
           },
         ];
@@ -192,7 +194,7 @@ function mapProducts(payload: unknown): InternationalProduct[] {
           images,
           price: lowest.price,
           available,
-          soldOut: !available,
+          soldOut: !available && variants.every((variant) => variant.availabilityKnown),
           variants,
           externalUrl,
           updatedAt,
@@ -205,6 +207,28 @@ function mapProducts(payload: unknown): InternationalProduct[] {
         (Date.parse(a.updatedAt || "") || 0),
     );
 }
+async function persistCatalog(data: Cache) {
+  const { pool } = await import("@workspace/db");
+  await pool.query(`CREATE TABLE IF NOT EXISTS fourthwall_inventory_cache (
+    collection TEXT PRIMARY KEY, payload JSONB NOT NULL
+  )`);
+  await pool.query(`INSERT INTO fourthwall_inventory_cache(collection,payload) VALUES ($1,$2)
+    ON CONFLICT (collection) DO UPDATE SET payload=EXCLUDED.payload
+    WHERE fourthwall_inventory_cache.payload->>'fetchedAt' <= EXCLUDED.payload->>'fetchedAt'`,
+    [data.collection, JSON.stringify(data)]);
+}
+
+async function restoreCatalog(): Promise<Cache | null> {
+  if (!process.env.DATABASE_URL) return null;
+  try {
+    const { pool } = await import("@workspace/db");
+    const result = await pool.query("SELECT payload FROM fourthwall_inventory_cache WHERE collection=$1",
+      [process.env.FOURTHWALL_COLLECTION_HANDLE || "all"]);
+    const saved = result.rows[0]?.payload as Cache | undefined;
+    return saved ? { ...saved, expiresAt: 0, lastError: "Refresh failed" } : null;
+  } catch { return null; }
+}
+
 async function refresh(strict = false) {
   lastAttempt = new Date().toISOString();
   const token = process.env.FOURTHWALL_STOREFRONT_TOKEN;
@@ -252,6 +276,7 @@ async function refresh(strict = false) {
       collection,
       lastError: null,
     };
+    if (process.env.DATABASE_URL) await persistCatalog(cache).catch(() => console.warn("Could not persist Fourthwall inventory."));
     return cache;
   } catch (error) {
     if (cache && !strict) {
@@ -264,8 +289,28 @@ async function refresh(strict = false) {
   }
 }
 
-export async function getFourthwallCatalog() {
-  return cache && cache.expiresAt > Date.now() ? cache : refresh();
+let inFlight: Promise<Cache> | undefined;
+let retryAfter = 0;
+export async function getFourthwallCatalog(requireFresh = false) {
+  const now = Date.now();
+  if (cache && !cache.lastError && (requireFresh ? now - Date.parse(cache.fetchedAt) < 15_000 : cache.expiresAt > now)) return cache;
+  if (retryAfter > now) {
+    if (cache && !requireFresh) return cache;
+    throw new Error("Fourthwall availability could not be confirmed");
+  }
+  inFlight ??= refresh(true).catch((error) => {
+    retryAfter = Date.now() + 15_000;
+    if (cache) cache.lastError = "Refresh failed";
+    throw error;
+  }).finally(() => { inFlight = undefined; });
+  try { return await inFlight; }
+  catch (error) {
+    if (!requireFresh) {
+      cache ??= await restoreCatalog();
+      if (cache) return cache;
+    }
+    throw error;
+  }
 }
 
 router.get("/international", async (req, res) => {
@@ -292,7 +337,7 @@ router.get("/international", async (req, res) => {
       fetchedAt: data.fetchedAt,
       collection: data.collection,
       shopUrl: configuredShopUrl()?.toString() || null,
-      stale: data.expiresAt <= Date.now(),
+      stale: Boolean(data.lastError) || data.expiresAt <= Date.now(),
     });
   } catch {
     return res.status(503).json({

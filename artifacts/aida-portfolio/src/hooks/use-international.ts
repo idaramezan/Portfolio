@@ -6,6 +6,7 @@ import {
 export function useInternationalProducts() {
   const [products, setProducts] = useState<InternationalProduct[]>([]);
   const [shopUrl, setShopUrl] = useState<string | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -13,6 +14,8 @@ export function useInternationalProducts() {
     const sync = () => getInternationalProductsCached()
       .then((data) => {
         if (!active) return;
+        setError(Boolean(data.stale));
+        setFetchedAt(data.fetchedAt);
         setProducts(data.products);
         setShopUrl(data.shopUrl);
       })
@@ -23,8 +26,9 @@ export function useInternationalProducts() {
       })
       .finally(() => active && setLoading(false));
     void sync();
+    const timer = window.setInterval(sync, 60_000);
     window.addEventListener("drop-catalogue:refresh", sync);
-    return () => { active = false; window.removeEventListener("drop-catalogue:refresh", sync); };
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("drop-catalogue:refresh", sync); };
   }, []);
-  return { products, shopUrl, loading, error };
+  return { products, shopUrl, loading, error, fetchedAt };
 }

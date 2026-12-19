@@ -7,6 +7,7 @@ import {
   loadFourthwallCart,
   removeFourthwallCartItem,
   updateFourthwallCartItem,
+  validateFourthwallCart,
 } from "@/lib/fourthwall-cart";
 
 const copy = {
@@ -65,6 +66,8 @@ export default function FourthwallBasket({
   const text = copy[locale];
   const [cart, setCart] = useState(loadFourthwallCart);
   const [busy, setBusy] = useState("");
+  const [stock, setStock] = useState<Awaited<ReturnType<typeof validateFourthwallCart>>>();
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     const sync = () => setCart(loadFourthwallCart());
@@ -75,6 +78,19 @@ export default function FourthwallBasket({
     if (!open || !cart.cartId) return;
     trackAnalytics("basket_opened", { metadata: { basketType: "fourthwall" } });
   }, [open]);
+  useEffect(() => {
+    if (!open || !cart.items.length) return;
+    let active = true;
+    setChecking(true);
+    setStock(undefined);
+    void validateFourthwallCart(cart.items)
+      .then((result) => { if (active) setStock(result); })
+      .catch(() => { if (active) setStock([]); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [open, cart]);
+  const unavailable = (id: string) => stock?.find((row) => row.id === id)?.status === "sold_out";
+  const verified = cart.items.every((item) => stock?.some((row) => row.id === item.variantId && row.status === "available"));
   if (!cart.items.length) return null;
   const subtotal = cart.items.reduce(
     (sum, item) => sum + item.unitAmountMinor * item.quantity,
@@ -152,6 +168,7 @@ export default function FourthwallBasket({
               <strong>
                 {price(item.unitAmountMinor, item.currency, locale)}
               </strong>
+              {unavailable(item.variantId) && <p role="status">{locale === "tr" ? "Bu seçenek artık mevcut değil. Kaldırın veya başka bir seçenek seçin." : "This option is no longer available. Please remove it or choose another available option."}</p>}
               <div className="fourthwall-basket__quantity">
                 <button
                   type="button"
@@ -208,13 +225,14 @@ export default function FourthwallBasket({
         <button
           type="button"
           className="button-primary"
-          disabled={busy === "checkout"}
+          disabled={busy === "checkout" || checking || !verified}
           onClick={() => void checkout()}
         >
-          {text.checkout}
+          {checking ? (locale === "tr" ? "Stok durumu kontrol ediliyor" : "Checking availability") : text.checkout}
         </button>
         <p>{text.note}</p>
-        {error && (
+        {!checking && stock && !verified && !cart.items.some((item) => unavailable(item.variantId)) && <p role="status">{locale === "tr" ? "Stok durumu doğrulanamadı. Lütfen tekrar deneyin." : "We couldn’t confirm availability right now. Please try again."}</p>}
+      {error && (
           <p role="alert" className="fourthwall-basket__error">
             {error}
           </p>

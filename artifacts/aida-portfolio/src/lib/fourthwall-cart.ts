@@ -107,6 +107,7 @@ export async function addFourthwallCartItem(item: FourthwallCartItem) {
       return;
     }
     if (cart.cartId === DIRECT_CART_ID) {
+      await validateDirectItem(item.variantId, quantity);
       save({
         ...cart,
         items: existing
@@ -170,6 +171,7 @@ export async function updateFourthwallCartItem(
   if (!cart.cartId) return;
   if (quantity <= 0) return removeFourthwallCartItem(variantId);
   if (cart.cartId === DIRECT_CART_ID) {
+    await validateDirectItem(variantId, quantity);
     save({
       ...cart,
       items: cart.items.map((item) =>
@@ -219,33 +221,23 @@ export async function removeFourthwallCartItem(variantId: string) {
   });
 }
 
-export async function validateFourthwallCart() {
-  const cart = loadFourthwallCart();
-  if (!cart.cartId) return;
-  const remote = await request(
-    `/api/fourthwall/cart/${encodeURIComponent(cart.cartId)}?currency=${encodeURIComponent(cart.currency)}`,
-  );
-  if (!Array.isArray(remote?.items)) return;
-  const refreshed = cart.items.flatMap((item) => {
-    const match = remote.items.find(
-      (entry: any) => entry?.variant?.id === item.variantId,
-    );
-    if (!match || Number(match.quantity) <= 0) return [];
-    const amount = Number(match.variant?.unitPrice?.value);
-    return [
-      {
-        ...item,
-        quantity: Math.floor(Number(match.quantity)),
-        unitAmountMinor: Number.isFinite(amount)
-          ? Math.round(amount * 100)
-          : item.unitAmountMinor,
-        currency:
-          String(match.variant?.unitPrice?.currency || item.currency) ||
-          item.currency,
-      },
-    ];
+export async function validateFourthwallCart(rows = loadFourthwallCart().items) {
+  if (!rows.length) return [];
+  const result = await request("/api/fourthwall/availability", {
+    method: "POST",
+    body: JSON.stringify({ items: rows.map(({ variantId, quantity }) => ({ variantId, quantity })) }),
   });
-  save({ ...cart, items: refreshed });
+  return result.variants as { id: string; status: "available" | "sold_out" | "unknown" }[];
+}
+
+async function validateDirectItem(variantId: string, quantity: number) {
+  const result = await request("/api/fourthwall/availability", {
+    method: "POST", body: JSON.stringify({ items: [{ variantId, quantity }] }),
+  });
+  if (result.variants?.[0]?.status !== "available")
+    throw new Error(result.variants?.[0]?.status === "sold_out"
+      ? "This option is no longer available. Please remove it or choose another available option."
+      : "We couldn't confirm availability right now. Please try again.");
 }
 
 export async function getFourthwallCheckoutUrl() {

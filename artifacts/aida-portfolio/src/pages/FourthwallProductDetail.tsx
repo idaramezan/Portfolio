@@ -86,12 +86,12 @@ export default function FourthwallProductDetail() {
       </section>
     );
   const variant =
-    available.find((item) => item.id === variantId) || available[0];
+    product.variants.find((item) => item.id === variantId) || (!variantId ? available[0] : undefined);
   const gallery = variant?.images?.length ? variant.images : product.images;
   const normalizedVariant =
     variant && normalizeFourthwallVariant(product.name, variant);
   const add = async () => {
-    if (!variant || busy || preview) return;
+    if (!variant?.available || busy || preview || international.error) return;
     setBusy(true);
     setError("");
     try {
@@ -199,7 +199,7 @@ export default function FourthwallProductDetail() {
               <button
                 type="button"
                 className="button-primary product-detail__cta"
-                disabled={busy || added}
+                disabled={busy || added || !variant.available || international.error}
                 onClick={() => void add()}
               >
                 {added ? (
@@ -210,7 +210,7 @@ export default function FourthwallProductDetail() {
                 ) : busy ? (
                   text.adding
                 ) : (
-                  text.add
+                  !variant.available ? (locale === "tr" ? "Tükendi" : "Sold out") : text.add
                 )}
               </button>
               </>}

@@ -234,6 +234,14 @@ function ProductCatalogue({
     (local || kind === "originals" || getFourthwallVariants(product, international.products, international.shopUrl)
       .some((option) => option.available && option.product?.available)));
   const availableExternal = externalProducts.filter((product) => product.available && !product.releasePreview && !releases.find(product.id));
+  const soldOut = visible.filter((product) => {
+    if (product.releasePreview || releases.find(product.id)) return false;
+    if (isSoldOut(product)) return true;
+    if (local || international.error || international.loading) return false;
+    const options = getFourthwallVariants(product, international.products, international.shopUrl);
+    return options.length > 0 && options.every((option) => option.product?.soldOut === true);
+  });
+  const soldOutExternal = international.error ? [] : externalProducts.filter((product) => product.soldOut && !product.releasePreview && !releases.find(product.id));
   return (
     <div className="prints-catalog__sections">
       {available.length || availableExternal.length ? (
@@ -321,7 +329,7 @@ function ProductCatalogue({
           ))}
           </div>
         </section>
-      ) : upcoming.length === 0 ? <p>{empty}</p> : null}
+      ) : upcoming.length === 0 && !soldOut.length && !soldOutExternal.length ? <p>{empty}</p> : null}
       {upcoming.length > 0 && <section>
         <h2>{locale === "tr" ? "Yaklaşan satışlar" : "Upcoming Drops"}</h2>
         <div className="prints-catalog__grid">
@@ -336,6 +344,17 @@ function ProductCatalogue({
               alt={product.altText || product.name} title={product.name}
               metadata={locale === "tr" ? "Yakında satışta" : "Coming soon"} />;
           })}
+        </div>
+      </section>}
+      {(soldOut.length > 0 || soldOutExternal.length > 0) && <section>
+        <h2>{locale === "tr" ? "Tükendi" : "Sold out"}</h2>
+        <div className="prints-catalog__grid">
+          {soldOut.map((product) => <EditorialProductCard key={product.id} catalogImage
+            href={`/shop/prints/${product.slug || product.id}`} image={product.imageUrl}
+            alt={product.altText || product.name} title={product.name} metadata={locale === "tr" ? "Tükendi" : "Sold out"} />)}
+          {soldOutExternal.map((product) => <EditorialProductCard key={product.id} catalogImage
+            href={`/shop/fourthwall/${product.slug}`} image={product.primaryImage?.url}
+            alt={product.primaryImage?.alt || product.name} title={product.name} metadata={locale === "tr" ? "Tükendi" : "Sold out"} />)}
         </div>
       </section>}
     </div>

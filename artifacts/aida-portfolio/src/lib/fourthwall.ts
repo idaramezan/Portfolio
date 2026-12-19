@@ -21,6 +21,7 @@ export interface InternationalProduct {
       size?: { name: string };
     };
     available: boolean;
+    availabilityKnown?: boolean;
     price: { amount: number; currency: string; formatted: string };
   }[];
   externalUrl: string;
@@ -51,16 +52,18 @@ export async function getInternationalProducts(
     throw new Error("Invalid international product response");
   return data;
 }
-const catalogueRequests = new Map<boolean, Promise<InternationalResponse>>();
+const catalogueRequests = new Map<boolean, { expires: number; request: Promise<InternationalResponse> }>();
 export function invalidateInternationalProducts() { catalogueRequests.clear(); }
 export function getInternationalProductsCached() {
   const admin = window.location.pathname.startsWith("/admin") && Boolean(sessionStorage.getItem("aida-admin-password"));
-  if (!catalogueRequests.has(admin))
-    catalogueRequests.set(admin, getInternationalProducts().catch((error) => {
-      catalogueRequests.delete(admin);
-      throw error;
-    }));
-  return catalogueRequests.get(admin)!;
+  const cached = catalogueRequests.get(admin);
+  if (cached && cached.expires > Date.now()) return cached.request;
+  const request = getInternationalProducts().catch((error) => {
+    if (catalogueRequests.get(admin)?.request === request) catalogueRequests.delete(admin);
+    throw error;
+  });
+  catalogueRequests.set(admin, { expires: Date.now() + 60_000, request });
+  return request;
 }
 export function isSafeFourthwallUrl(value: string, shopUrl: string | null) {
   try {

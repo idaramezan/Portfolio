@@ -53,7 +53,7 @@ export default function FourthwallVariantPicker({
       variants.find((variant) => variant.available && variant.size === size);
     if (match) onSelect(match.id);
   };
-  if (variants.length <= 1) return null;
+  const soldOut = locale === "tr" ? "Tükendi" : "Sold out";
   return (
     <div className="fourthwall-option-picker">
       {colors.length === 1 ? (
@@ -74,12 +74,14 @@ export default function FourthwallVariantPicker({
                   key={color}
                   type="button"
                   disabled={!enabled}
+                  title={!enabled ? soldOut : undefined}
                   aria-pressed={selected?.color === color}
                   onClick={() => chooseColor(color)}
                 >
                   {variants.find((variant) => variant.color === color)
                     ?.swatch && (
                     <i
+                      className={!enabled ? "relative after:absolute after:inset-x-0 after:top-1/2 after:rotate-[-45deg] after:border-t after:border-current" : undefined}
                       style={{
                         background: variants.find(
                           (variant) => variant.color === color,
@@ -87,21 +89,21 @@ export default function FourthwallVariantPicker({
                       }}
                     />
                   )}
-                  {color}
+                  {color}{!enabled && ` · ${soldOut}`}
                 </button>
               );
             })}
           </div>
         </fieldset>
       ) : null}
-      {sizes.length ? (
+      {sizes.length === 1 ? <p className="fourthwall-option-picker__meta"><span>{locale === "tr" ? "BEDEN" : "SIZE"}</span>{sizes[0]}</p> : sizes.length > 1 ? (
         <fieldset>
           <legend>{locale === "tr" ? "BEDEN" : "SIZE"}</legend>
           <div className="fourthwall-option-picker__sizes">
             {sizes.map((size) => {
               const match = variants.find(
                 (variant) =>
-                  variant.size === size &&
+                  variant.available && variant.size === size &&
                   (!selected?.color || variant.color === selected.color),
               );
               return (
@@ -112,13 +114,13 @@ export default function FourthwallVariantPicker({
                   aria-pressed={selected?.size === size}
                   onClick={() => chooseSize(size)}
                 >
-                  {size}
+                  {size}{!match?.available && ` · ${soldOut}`}
                 </button>
               );
             })}
           </div>
         </fieldset>
-      ) : !colors.length ? (
+      ) : !colors.length && variants.length > 1 ? (
         <fieldset>
           <legend>{locale === "tr" ? "SEÇENEK" : "OPTION"}</legend>
           <div className="fourthwall-option-picker__chips">

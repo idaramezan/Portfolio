@@ -82,7 +82,8 @@ export default function ProductRelations() {
     <div className="flex min-w-0 items-center gap-2">
       <AdminThumbnail compact src={product?.primaryImage?.url} />
       <span className="min-w-0 break-words"><strong className="block text-sm">{product?.name || title}</strong>
-        <small>{format || "Unclassified"}{product ? ` · ${product.price.formatted}` : ""}</small></span>
+        <small>{format || "Unclassified"}{product ? ` · ${product.price.formatted}` : ""} · {error || !product || product.variants.some((variant) => variant.availabilityKnown === false)
+          ? "Availability unknown" : product.soldOut ? "Sold out" : product.variants.some((variant) => !variant.available) ? "Partially available" : "Available"}</small></span>
     </div>
   );
   return <AdminLayout title="Product Relations" actions={<Button asChild variant="outline" size="sm"><Link href="/admin/print-catalog">Print Catalog</Link></Button>}>

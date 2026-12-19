@@ -1,3 +1,4 @@
+import { getFourthwallCatalog } from "./international";
 import { Router } from "express";
 import { hasLockedFourthwallItems, releaseLockedMessage } from "../lib/product-drops";
 
@@ -9,6 +10,30 @@ async function rejectLocked(res: import("express").Response, ids: string[]) {
     res.status(503).json({ error: "Could not verify release availability." });
   }
   return true;
+}
+
+async function checkAvailability(ids: string[]) {
+  const catalog = await getFourthwallCatalog(true);
+  const variants = new Map(catalog.products.flatMap((product) => product.variants.map((variant) => [variant.id, variant] as const)));
+  return ids.map((id) => {
+    const variant = variants.get(id);
+    return { id, status: !variant ? "sold_out" : !variant.availabilityKnown ? "unknown" : variant.available ? "available" : "sold_out" };
+  });
+}
+
+async function rejectUnavailable(res: import("express").Response, ids: string[]) {
+  let results;
+  try { results = await checkAvailability(ids); }
+  catch { results = []; }
+  if (!results.length || results.some((result) => result.status === "unknown")) {
+    res.status(503).json({ error: "We couldn't confirm availability right now. Please try again." });
+    return true;
+  }
+  if (results.some((result) => result.status === "sold_out")) {
+    res.status(409).json({ error: "This option is no longer available. Please remove it or choose another available option." });
+    return true;
+  }
+  return false;
 }
 
 const router = Router();
@@ -173,12 +198,25 @@ function reply(
   });
 }
 
+router.post("/fourthwall/availability", async (req, res) => {
+  const rows = items(req.body);
+  if (!rows) return res.status(400).json({ error: "Invalid basket item." });
+  try {
+    const ids = rows.map((item) => item.variantId);
+    if (await rejectLocked(res, ids)) return;
+    return res.json({ variants: await checkAvailability(ids) });
+  } catch {
+    return res.status(503).json({ error: "We couldn't confirm availability right now. Please try again." });
+  }
+});
+
 router.post("/fourthwall/cart", async (req, res) => {
   const selectedCurrency = currency(req.body?.currency);
   const normalized = items(req.body);
   if (!normalized)
     return res.status(400).json({ error: "Invalid basket item." });
   if (await rejectLocked(res, normalized.map((item) => item.variantId))) return;
+  if (await rejectUnavailable(res, normalized.map((item) => item.variantId))) return;
   let result = await provider(
     `/carts?currency=${encodeURIComponent(selectedCurrency)}`,
     {
@@ -222,6 +260,7 @@ for (const action of ["add", "change", "remove"] as const) {
       return res.status(400).json({ error: "Invalid basket item." });
     if (action !== "remove" &&
       await rejectLocked(res, normalized.map((item) => item.variantId))) return;
+    if (action !== "remove" && await rejectUnavailable(res, normalized.map((item) => item.variantId))) return;
     return reply(
       res,
       await compatibleProvider(
@@ -263,6 +302,7 @@ router.get("/fourthwall/cart/:cartId/checkout", async (req, res) => {
   if (!ids.every(validId))
     return res.status(503).json({ error: "Could not verify basket items." });
   if (await rejectLocked(res, ids)) return;
+  if (await rejectUnavailable(res, ids)) return;
   const origin = checkoutOrigin();
   if (!origin)
     return res
@@ -282,6 +322,7 @@ router.post("/fourthwall/checkout", async (req, res) => {
   if (!normalized)
     return res.status(400).json({ error: "Invalid basket item." });
   if (await rejectLocked(res, normalized.map((item) => item.variantId))) return;
+  if (await rejectUnavailable(res, normalized.map((item) => item.variantId))) return;
   const origin = checkoutOrigin();
   if (!origin)
     return res

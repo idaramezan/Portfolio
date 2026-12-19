@@ -847,6 +847,7 @@ export default function PrintDetail({ market: _market }: { market: Market }) {
                   countryCode={destination.countryCode}
                   locale={locale}
                   purchaseLocked={Boolean(drop)}
+                  availabilityUnknown={international.error}
                   originalOption={originalOption}
                   onMediaChange={(media) =>
                     setInternationalMedia({ ...media, productId: product.id })
