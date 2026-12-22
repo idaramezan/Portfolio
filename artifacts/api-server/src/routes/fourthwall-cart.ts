@@ -14,7 +14,10 @@ async function rejectLocked(res: import("express").Response, ids: string[]) {
 
 async function checkAvailability(ids: string[]) {
   const catalog = await getFourthwallCatalog(true);
-  const variants = new Map(catalog.products.flatMap((product) => product.variants.map((variant) => [variant.id, variant] as const)));
+  const products = process.env.DATABASE_URL
+    ? await (await import("../lib/fourthwall-overrides")).effectiveFourthwallInventory(catalog.products)
+    : catalog.products;
+  const variants = new Map(products.flatMap((product) => product.variants.map((variant) => [variant.id, variant] as const)));
   return ids.map((id) => {
     const variant = variants.get(id);
     return { id, status: !variant ? "sold_out" : !variant.availabilityKnown ? "unknown" : variant.available ? "available" : "sold_out" };

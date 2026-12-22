@@ -1,3 +1,6 @@
+import { Button } from "@/components/ui/button";
+import FourthwallAvailabilityControl, { stageAvailability, type AvailabilityEdits, saveAvailability } from "@/components/admin/FourthwallAvailabilityControl";
+import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -172,6 +175,7 @@ export default function ProductEditor({
     return initialDraft;
   });
   const [dirty, setDirty] = useState(false);
+  const [availabilityEdits, setAvailabilityEdits] = useState<AvailabilityEdits>({});
   const [originalEdits, setOriginalEdits] = useState<Partial<ManagedProduct>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -1627,6 +1631,30 @@ export default function ProductEditor({
           </FormSection>
           </TabsContent>
           <TabsContent value="options" forceMount className="space-y-4 data-[state=inactive]:hidden">
+          {kind === "prints" && (draft.fourthwallProductId || draft.fourthwallVariants?.length > 0) && (
+            <FormSection title="International availability">
+              {[...new Set<string>([draft.fourthwallProductId, ...(draft.fourthwallVariants || []).map((mapping: { fourthwallProductId: string }) => mapping.fourthwallProductId)].filter(Boolean))].map((productId) => {
+                const item = fourthwall.products.find((entry) => entry.id === productId);
+                const mappings = (draft.fourthwallVariants || []).filter((entry: { fourthwallProductId: string }) => entry.fourthwallProductId === productId);
+                return <div key={productId} className="min-w-0 rounded-md border p-3">
+                  <div className="flex items-center gap-2">
+                    <AdminThumbnail src={item?.primaryImage?.url} />
+                    <div className="min-w-0"><strong>{item?.name || productId}</strong>
+                      <p className="text-xs text-muted-foreground">{mappings.map((entry: { label: string; sizeLabel?: string }) => [entry.label, entry.sizeLabel].filter(Boolean).join(" · ")).join(", ") || "Primary product"}</p></div>
+                  </div>
+                  <FourthwallAvailabilityControl productId={productId} product={item} edits={availabilityEdits} disabled={saving}
+                    onChange={(edit) => setAvailabilityEdits((current) => stageAvailability(current, edit))} />
+                </div>;
+              })}
+              <div><Button type="button" variant="outline" disabled={saving || !Object.keys(availabilityEdits).length} onClick={async () => {
+                setSaving(true);
+                try { await saveAvailability(availabilityEdits); setAvailabilityEdits({}); }
+                catch (error) { setErrors((previous) => ({ ...previous, save: error instanceof Error ? error.message : "Could not save availability." })); }
+                finally { setSaving(false); }
+              }}>Save international availability</Button></div>
+            </FormSection>
+          )}
+
           {kind === "prints" && isAceoProduct(draft) && (
             <FormSection title="ACEO format">
               <label>

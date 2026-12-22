@@ -14,10 +14,11 @@ import { useShopSettings } from "@/hooks/use-shop-settings";
 import { loadShopSettings, saveShopSettingsAndWait, type ManagedProduct } from "@/lib/store";
 import { fourthwallAdminLabel, fourthwallTypes, localCategoryForType, newLocalPrintOptions, type FourthwallAdminType } from "@/lib/fourthwall-admin";
 
-function availability(product: { variants: { available: boolean; availabilityKnown?: boolean }[] }, stale: boolean) {
+function availability(product: { manualAvailability?: string; variants: { available: boolean; manualAvailability?: string; availabilityKnown?: boolean }[] }, stale: boolean) {
+  if (product.manualAvailability === "unavailable") return "Manually disabled";
   if (stale || !product.variants.length || product.variants.some((variant) => variant.availabilityKnown === false)) return "Availability unknown";
   const count = product.variants.filter((variant) => variant.available).length;
-  return !count ? "Sold out" : count < product.variants.length ? "Partially available" : "Available";
+  return !count ? "Unavailable" : count < product.variants.length ? "Partially available" : "Available";
 }
 
 export default function FourthwallCatalog() {
@@ -77,7 +78,7 @@ export default function FourthwallCatalog() {
       setMessage(error instanceof Error ? error.message : "Catalog update failed.");
     } finally { setBusy(false); }
   };
-  const visible = catalog.products.filter((product) => !inventoryFilter || availability(product, catalog.error) === inventoryFilter).filter((source) => {
+  const visible = catalog.products.filter((product) => !inventoryFilter || availability(product, catalog.error) === inventoryFilter || (inventoryFilter === "Manually disabled" && product.variants.some((variant) => variant.manualAvailability === "unavailable"))).filter((source) => {
     const listing = linked(settings.printProducts, source.id);
     const publication = listing?.status || "unlinked";
     const sourceFormat = settings.fourthwallClassifications?.[source.id] || "unclassified";
@@ -119,7 +120,7 @@ export default function FourthwallCatalog() {
     </div>
     <div id="fourthwall-results">
       {catalog.fetchedAt && <p className="text-xs text-muted-foreground">Last successful inventory sync: {new Date(catalog.fetchedAt).toLocaleString()}</p>}
-      <label>Fourthwall availability <select value={inventoryFilter} onChange={(event) => setInventoryFilter(event.target.value)}><option value="">All</option>{["Available", "Partially available", "Sold out", "Availability unknown"].map((status) => <option key={status}>{status}</option>)}</select></label>
+      <label>Fourthwall availability <select value={inventoryFilter} onChange={(event) => setInventoryFilter(event.target.value)}><option value="">All</option>{["Available", "Partially available", "Unavailable", "Manually disabled", "Availability unknown"].map((status) => <option key={status}>{status}</option>)}</select></label>
       <p role="status" className="mb-2 text-sm">{busy ? "Saving…" : message || (catalog.loading ? "Loading Fourthwall catalog…" : catalog.error ? "Fourthwall catalog unavailable." : "")}</p>
       {catalog.loading ? <Skeleton className="h-32 w-full" /> : <div className="overflow-hidden rounded-lg border">
         <Table className="admin-listing-table" style={{ minWidth: 960 }}>
@@ -152,7 +153,7 @@ export default function FourthwallCatalog() {
                 <TableCell><div className="flex min-w-0 items-center gap-3">
                   <AdminThumbnail src={source.primaryImage?.url} />
                   <div className="min-w-0"><strong className="block truncate" title={fourthwallAdminLabel(source, settings.fourthwallClassifications)}>{fourthwallAdminLabel(source, settings.fourthwallClassifications)}</strong>
-                  <p className="truncate text-xs text-muted-foreground">{availability(source, catalog.error)}</p></div>
+                  <p className="truncate text-xs text-muted-foreground">{availability(source, catalog.error)}{source.manualAvailability === "available" ? " · Manual available" : source.manualAvailability !== "unavailable" && source.variants.some((variant) => variant.manualAvailability && variant.manualAvailability !== "automatic") ? " · Variant override" : ""}</p></div>
                 </div></TableCell>
                 <TableCell>
           <select aria-label={`Fourthwall type for ${source.name}`} disabled={busy}

@@ -1,3 +1,4 @@
+import { validAvailabilityEdits, writeAvailabilityOverrides } from "../lib/fourthwall-overrides";
 import {
   Router,
   type NextFunction,
@@ -555,18 +556,37 @@ router.get("/shop-settings", async (request, response) => {
   }
 });
 
+router.put("/admin/fourthwall-availability", requireAdmin, async (request, response) => {
+  const edits = request.body?.availability;
+  if (!validAvailabilityEdits(edits)) return response.status(400).json({ error: "Invalid availability changes." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await writeAvailabilityOverrides(client, edits);
+    await client.query("COMMIT");
+    return response.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    request.log.error({ error }, "Could not save Fourthwall availability");
+    return response.status(500).json({ error: "Could not save Fourthwall availability." });
+  } finally {
+    client.release();
+  }
+});
+
 router.put("/admin/product-relations", requireAdmin, async (request, response) => {
   const changes = request.body?.changes;
-  if (!Array.isArray(changes) || !changes.length || changes.length > 200 ||
+  const availability = request.body?.availability ?? [];
+  if (!validAvailabilityEdits(availability) || !Array.isArray(changes) || (!changes.length && !availability.length) || changes.length > 200 ||
     changes.some((change) => !change || typeof change.id !== "string" ||
       !(change.target === null || typeof change.target === "string") ||
       !(change.previous === null || typeof change.previous === "string")) ||
     new Set(changes.map((change) => change.id)).size !== changes.length)
     return response.status(400).json({ error: "Invalid relationship changes." });
-  const catalogue = await getFourthwallCatalog().catch(() => null);
-  if (!catalogue || catalogue.expiresAt <= Date.now())
+  const catalogue = changes.length ? await getFourthwallCatalog().catch(() => null) : null;
+  if (changes.length && (!catalogue || catalogue.expiresAt <= Date.now()))
     return response.status(503).json({ error: "Fourthwall catalog unavailable." });
-  const byId = new Map(catalogue.products.map((product) => [product.id, product]));
+  const byId = new Map((catalogue?.products ?? []).map((product) => [product.id, product]));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -628,8 +648,9 @@ router.put("/admin/product-relations", requireAdmin, async (request, response) =
       listing.fourthwallVariants = remaining;
       listing.fourthwallVariantGroupEnabled = remaining.some((variant: { enabled: boolean }) => variant.enabled);
     }
-    if (!validFourthwallConnections(settings)) throw new Error("Invalid Fourthwall format mappings.");
-    await client.query("UPDATE shop_settings SET payload=$1::jsonb, updated_at=now() WHERE id='primary'", [JSON.stringify(settings)]);
+    await writeAvailabilityOverrides(client, availability);
+    if (changes.length && !validFourthwallConnections(settings)) throw new Error("Invalid Fourthwall format mappings.");
+    if (changes.length) await client.query("UPDATE shop_settings SET payload=$1::jsonb, updated_at=now() WHERE id='primary'", [JSON.stringify(settings)]);
     await client.query("COMMIT");
     return response.json({ ok: true });
   } catch (error) {

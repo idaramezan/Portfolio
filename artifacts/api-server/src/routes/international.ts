@@ -317,13 +317,14 @@ router.get("/international", async (req, res) => {
   const enabled = process.env.FOURTHWALL_INTEGRATION_ENABLED !== "false";
   try {
     const data = await getFourthwallCatalog();
-    const products = structuredClone(data.products);
+    let products = structuredClone(data.products);
     if (process.env.DATABASE_URL) {
       try { await (await import("../lib/fourthwall-images")).resolveFourthwallImages(products); }
       catch { req.log.warn("Could not read stored Fourthwall images"); }
     }
     const expected = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === "development" ? "a0019280718" : undefined);
     const admin = expected && req.headers["x-admin-password"] === expected;
+    if (process.env.DATABASE_URL) products = await (await import("../lib/fourthwall-overrides")).effectiveFourthwallInventory(products, Boolean(admin));
     const locked = admin ? new Set<string>() : await (await import("../lib/product-drops")).lockedFourthwallProductIds();
     res.setHeader("Cache-Control", "no-store");
     return res.json({

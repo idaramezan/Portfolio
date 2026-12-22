@@ -57,9 +57,10 @@ export type SelectedFourthwallMedia = {
 function getFourthwallDisplayImages(
   selected: ReturnType<typeof getDefaultOptionForFormat>,
   artworkName: string,
+  variant?: InternationalProduct["variants"][number],
 ) {
   if (!selected?.product) return [];
-  const candidates = [
+  const candidates = variant?.images?.length ? variant.images : [
     ...(selected.product.primaryImage ? [selected.product.primaryImage] : []),
     ...selected.product.images,
   ];
@@ -115,6 +116,8 @@ export default function InternationalFormatSelector({
   const [format, setFormat] = useState(initialFormat || "");
   const initial = getDefaultOptionForFormat(options, initialFormat || "");
   const [selectedId, setSelectedId] = useState(initial?.id || "");
+  const [frameColor, setFrameColor] = useState("");
+  const [explicitFormat, setExplicitFormat] = useState(false);
   const [variantId, setVariantId] = useState("");
   const [needsSize, setNeedsSize] = useState(false);
   const [sizeNotice, setSizeNotice] = useState("");
@@ -127,9 +130,7 @@ export default function InternationalFormatSelector({
   const selected =
     formatOptions.find(
       (option) =>
-        option.id === selectedId &&
-        option.available &&
-        option.product?.available,
+        option.id === selectedId,
     ) || getDefaultOptionForFormat(options, format);
   const sizesFor = (formatName: string) => getOptionsForFormat(options, formatName).flatMap((option) => {
     const variants = option.product?.variants.slice().sort((a, b) => Number(b.available) - Number(a.available)) || [];
@@ -148,23 +149,45 @@ export default function InternationalFormatSelector({
       || sizeOptions.find((choice) => choice.option.id === selected?.id)
       || sizeOptions.find(({ option, variant }) => option.available && variant.available)
     : sizeOptions.find((choice) => choice.option.id === selected?.id);
-  const activeOption = currentSize?.option || selected;
-  const activeVariant = needsSize ? undefined : currentSize?.variant || activeOption?.product?.variants.find((variant) => variant.available);
+  const baseOption = currentSize?.option || selected;
+  const sizeLabel = currentSize?.label;
+  const frameVariants = format === "framed" ? formatOptions.flatMap((option) =>
+    (option.product?.variants || []).filter((variant) => {
+      const providerSizes = new Set(option.product?.variants.map((entry) => entry.attributes?.size?.name?.trim()).filter(Boolean));
+      const label = providerSizes.size > 1 ? variant.attributes?.size?.name?.trim()
+        : option.sizeLabel?.trim() || variant.attributes?.size?.name?.trim();
+      return Boolean(variant.attributes?.color?.name &&
+        (sizeLabel ? label === sizeLabel : option.id === baseOption?.id));
+    }).map((variant) => ({ option, variant }))) : [];
+  const colors = [...new Set(frameVariants.map(({ variant }) => variant.attributes!.color!.name))];
+  const availableColor = (color: string) => frameVariants.find(({ option, variant }) =>
+    option.available && variant.available && variant.attributes?.color?.name === color);
+  const effectiveColor = frameColor || frameVariants.find(({ option, variant }) =>
+    option.available && variant.available)?.variant.attributes?.color?.name || colors[0];
+  const selectedColor = frameVariants.find(({ variant }) => variant.attributes?.color?.name === effectiveColor);
+  const combination = effectiveColor ? availableColor(effectiveColor) || selectedColor : undefined;
+  const activeOption = combination?.option || baseOption;
+  const activeVariant = needsSize ? undefined : colors.length ? combination?.variant :
+    currentSize?.variant || baseOption?.product?.variants.find((variant) => variant.available);
   const soldOut = locale === "tr" ? "Tükendi" : "Sold out";
+  const frameColorLabel = locale === "tr" ? "Çerçeve rengi" : "Frame color";
+  const colorLabel = (color: string) => locale === "tr"
+    ? ({ white: "Beyaz", cream: "Krem", black: "Siyah" } as Record<string, string>)[color.toLowerCase()] || color
+    : color;
 
   useEffect(() => {
-    if (!availableFormats.includes(format))
+    if (!explicitFormat && !availableFormats.includes(format))
       setFormat(availableFormats[0] || formats[0] || "");
-  }, [options, format]);
+  }, [options, format, explicitFormat]);
   useLayoutEffect(() => {
-    if (selected && selected.id !== selectedId) setSelectedId(selected.id);
+    if (!selectedId && selected) setSelectedId(selected.id);
     onMediaChange?.({
       price: activeVariant?.price.formatted,
       format: activeOption?.variantType,
       optionId: activeOption?.id || "",
-      images: getFourthwallDisplayImages(activeOption, product.name),
+      images: getFourthwallDisplayImages(activeOption, product.name, activeVariant),
     });
-  }, [selected?.id, activeOption?.id, activeOption?.product, activeVariant?.price.formatted]);
+  }, [selected?.id, activeOption?.id, activeOption?.product, activeVariant]);
 
   const chooseFormat = (nextFormat: string) => {
     if (nextFormat === format) return;
@@ -182,6 +205,8 @@ export default function InternationalFormatSelector({
       : previousLabel && choice && !matching
         ? locale === "tr" ? "Boyut değişti. Sipariş vermeden önce yeni boyutu kontrol edin." : "The size changed. Please check the new dimensions before ordering."
         : "");
+    setExplicitFormat(true);
+    setFrameColor("");
     setFormat(nextFormat);
     setSelectedId(choice?.option.id || next?.id || "");
     setVariantId(choice?.variant.id || "");
@@ -202,8 +227,9 @@ export default function InternationalFormatSelector({
         productId: selected.product.id,
         title: product.name,
         format: selected.label,
-        variantName: currentSize?.label || selected.sizeLabel || fourthwallVariant.attributes?.size?.name || "",
-        imageUrl: selected.product.primaryImage?.url,
+        variantName: [currentSize?.label || selected.sizeLabel || fourthwallVariant.attributes?.size?.name,
+          format === "framed" && fourthwallVariant.attributes?.color?.name].filter(Boolean).join(" · "),
+        imageUrl: getFourthwallDisplayImages(selected, product.name, fourthwallVariant)[0]?.src,
         quantity,
         unitAmountMinor: Math.round(fourthwallVariant.price.amount * 100),
         currency: fourthwallVariant.price.currency,
@@ -278,6 +304,26 @@ export default function InternationalFormatSelector({
         </div>
         {originalOption}
       </fieldset>
+      {!needsSize && colors.length === 1 && <p className="mt-4 text-sm">{frameColorLabel}: {colorLabel(colors[0]!)}</p>}
+      {!needsSize && colors.length > 1 && <fieldset className="mt-4">
+        <legend>{frameColorLabel}</legend>
+        <div className="mt-2 flex flex-wrap gap-3">
+          {colors.map((color) => {
+            const choice = availableColor(color);
+            const swatch = frameVariants.find(({ variant }) => variant.attributes?.color?.name === color)?.variant.attributes?.color?.swatch;
+            return <button key={color} type="button" aria-pressed={effectiveColor === color} disabled={!choice}
+              className="inline-flex min-h-11 items-center gap-2 text-sm disabled:cursor-not-allowed disabled:text-ink/60"
+              onClick={() => { setFrameColor(color); setQuantity(1); setError(""); setAdded(false); }}>
+              <span aria-hidden="true" className="relative grid size-10 shrink-0 place-items-center overflow-hidden border border-ink/25"
+                style={{ backgroundColor: swatch || "transparent", outline: effectiveColor === color ? "1px solid currentColor" : undefined, outlineOffset: 2 }}>
+                {effectiveColor === color && <Check size={14} className="rounded-full bg-white text-black" />}
+                {!choice && <span className="absolute h-px w-full -rotate-45 bg-neutral-500" />}
+              </span>
+              <span>{colorLabel(color)}{!choice && ` · ${soldOut}`}</span>
+            </button>;
+          })}
+        </div>
+      </fieldset>}
       {showSizes && <fieldset className="international-formats__sizes">
         <legend>{text.size}</legend>
         <div>
@@ -290,6 +336,7 @@ export default function InternationalFormatSelector({
                 aria-pressed={checked}
                 disabled={!variant.available || !option.available}
                 onClick={() => {
+                  setFrameColor("");
                   setSelectedId(option.id);
                   setVariantId(variant.id);
                   setNeedsSize(false);
@@ -357,7 +404,7 @@ export default function InternationalFormatSelector({
             ) : busy ? (
               text.adding
             ) : (
-              text.add
+              !activeVariant.available ? soldOut : text.add
             )}
           </button>
           <MobilePurchaseBar button={purchaseButton} disabled={busy || added || !activeVariant.available || availabilityUnknown}

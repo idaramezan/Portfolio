@@ -9,6 +9,7 @@ export interface InternationalProduct {
   price: { amount: number; currency: string; formatted: string };
   available: boolean;
   soldOut: boolean;
+  manualAvailability?: "automatic" | "available" | "unavailable";
   updatedAt?: string;
   variants: {
     id: string;
@@ -22,6 +23,7 @@ export interface InternationalProduct {
     };
     available: boolean;
     availabilityKnown?: boolean;
+    manualAvailability?: "automatic" | "available" | "unavailable";
     price: { amount: number; currency: string; formatted: string };
   }[];
   externalUrl: string;

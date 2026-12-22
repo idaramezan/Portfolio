@@ -1,3 +1,4 @@
+import FourthwallAvailabilityControl, { stageAvailability, type AvailabilityEdits, refreshAvailability } from "@/components/admin/FourthwallAvailabilityControl";
 import { AdminThumbnail } from "@/components/admin/AdminThumbnail";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
@@ -23,7 +24,8 @@ export default function ProductRelations() {
   const [relationFilter, setRelationFilter] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const pending = Object.keys(changes).length;
+  const [availability, setAvailability] = useState<AvailabilityEdits>({});
+  const pending = Object.keys(changes).length + Object.keys(availability).length;
   useEffect(() => {
     if (!pending) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
@@ -78,6 +80,8 @@ export default function ProductRelations() {
     setPicker(undefined);
     setMessage("");
   };
+  const availabilityControl = (id: string) => <FourthwallAvailabilityControl productId={id} product={byId.get(id)} edits={availability} disabled={saving}
+    onChange={(edit) => setAvailability((current) => stageAvailability(current, edit))} />;
   const card = (product: InternationalProduct | undefined, title: string, format?: string) => (
     <div className="flex min-w-0 items-center gap-2">
       <AdminThumbnail compact src={product?.primaryImage?.url} />
@@ -95,19 +99,21 @@ export default function ProductRelations() {
           const response = await fetch("/api/admin/product-relations", {
             method: "PUT",
             headers: { "Content-Type": "application/json", "x-admin-password": sessionStorage.getItem("aida-admin-password") || "" },
-            body: JSON.stringify({ changes: rows.filter((row) => row.listing.id in changes).map((row) => ({
+            body: JSON.stringify({ availability: Object.values(availability), changes: rows.filter((row) => row.listing.id in changes).map((row) => ({
               id: row.listing.id, target: row.target, previous: row.original,
             })) }),
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Could not save changes.");
           await hydrateShopSettingsFromServer();
+          refreshAvailability();
           setChanges({});
+          setAvailability({});
           setMessage("Relationships saved.");
         } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Could not save changes."); }
         finally { setSaving(false); }
       }}>Save changes ({pending})</Button>
-      <Button variant="outline" size="sm" disabled={!pending || saving} onClick={() => { setChanges({}); setMessage(""); }}>Discard changes</Button>
+      <Button variant="outline" size="sm" disabled={!pending || saving} onClick={() => { setChanges({}); setAvailability({}); setMessage(""); }}>Discard changes</Button>
     </div>
     <p role="status">{message || (loading ? "Loading Fourthwall catalog…" : error ? "Fourthwall catalog unavailable." : "")}</p>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -127,6 +133,7 @@ export default function ProductRelations() {
             return <div key={row.listing.id} className="grid grid-cols-2 gap-3">
               <div className="min-w-0 rounded border border-ink/15 bg-paper p-3">
                 {card(byId.get(row.primaryId), row.listing.name, types[row.primaryId] || (row.expected === "Framed" ? "Poster" : row.expected === "Poster" ? "Framed" : undefined))}
+                {availabilityControl(row.primaryId)}
                 <small>{connected(row) ? "Connected" : "Not connected"}{row.listing.id in changes ? " · Unsaved" : ""}</small>
               </div>
               <div className={`min-w-0 rounded border p-3 ${highlighted ? "border-green bg-green/10" : connected(row) ? "border-green/30 bg-green/5" : "border-dashed border-ink/25"}`}
@@ -134,11 +141,12 @@ export default function ProductRelations() {
                 onDrop={(event) => { event.preventDefault(); if (highlighted && dragged) update(row, dragged); setDragged(undefined); }}>
                 {row.target ? <>
                   {card(byId.get(row.target), "Linked Fourthwall item", types[row.target] || row.expected)}
+                  {availabilityControl(row.target)}
                   <button disabled={saving} className="button-link text-xs" onClick={() => update(row, null)}>Disconnect</button>
                 </> : compatible ? <button disabled={saving} className="w-full text-left text-sm" onClick={() => setPicker(picker === row.listing.id ? undefined : row.listing.id)}>
                   Drop {row.expected!.toLowerCase()} product here <small className="block">or click to choose</small>
                 </button> : <Link className="button-link text-xs" href={`/admin/prints/${row.listing.id}`}>{row.expected ? "Manage advanced mappings" : "Classify in Print Catalog"}</Link>}
-                {row.advanced.map((entry) => <div key={entry.id} className="mt-2">{card(byId.get(entry.fourthwallProductId), entry.label, types[entry.fourthwallProductId] || entry.variantType)}</div>)}
+                {row.advanced.map((entry) => <div key={entry.id} className="mt-2">{card(byId.get(entry.fourthwallProductId), entry.label, types[entry.fourthwallProductId] || entry.variantType)}{availabilityControl(entry.fourthwallProductId)}</div>)}
                 {picker === row.listing.id && <div className="mt-2 max-h-48 space-y-2 overflow-auto">
                   <input className="w-full rounded border p-1" aria-label="Search compatible products" placeholder="Search compatible products" onChange={(event) => setSearch(event.target.value)} value={search} />
                   {unused.filter((item) => types[item.id] === row.expected && item.name.toLowerCase().includes(search.toLowerCase()))
