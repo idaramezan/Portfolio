@@ -16,7 +16,6 @@ import {
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const isMovingImage = location.startsWith("/animation") || location === "/commissions/moving-image";
-  const previousPathRef = useRef<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLElement>(null);
   const languagePickerRef = useRef<HTMLDivElement>(null);
@@ -151,17 +150,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => {
-    const pathname = location.split(/[?#]/, 1)[0];
-    if (
-      previousPathRef.current !== null &&
-      previousPathRef.current !== pathname
-    ) {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    }
-    previousPathRef.current = pathname;
-  }, [location]);
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
