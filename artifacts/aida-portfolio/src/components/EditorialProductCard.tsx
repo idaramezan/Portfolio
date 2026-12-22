@@ -48,7 +48,7 @@ export default function EditorialProductCard({
             immediate={catalogImage}
             eager={imageEager}
             fallbackSources={imageFallbacks}
-            sizes={catalogImage ? "(max-width: 767px) 50vw, (max-width: 1023px) 50vw, (max-width: 1440px) 33vw, 432px" : undefined}
+            sizes={catalogImage ? "(max-width: 760px) calc(100vw - 40px), (max-width: 1023px) 50vw, (max-width: 1440px) 33vw, 432px" : undefined}
             alt={alt}
             style={{ objectPosition: imagePosition }}
             priority={imagePriority}

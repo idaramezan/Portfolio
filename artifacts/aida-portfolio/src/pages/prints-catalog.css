@@ -122,3 +122,51 @@
   opacity: 1;
   transition: none;
 }
+
+/* Match the Originals artwork column at its mobile breakpoint. */
+@media (max-width: 760px) {
+  [data-public-site] .prints-catalog {
+    --catalog-inline: 20px;
+    --catalog-columns: 1;
+    --catalog-row-gap: 3rem;
+    --catalog-section-gap: 3rem;
+  }
+
+  [data-public-site] .prints-catalog .editorial-product-card__media {
+    height: min(115vw, 560px);
+    aspect-ratio: auto;
+  }
+
+  [data-public-site] .prints-catalog .editorial-product-card__info {
+    margin-top: 2rem;
+  }
+
+  [data-public-site] .prints-catalog .editorial-product-card__headline > strong {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    font-family: "New York", "Iowan Old Style", "Times New Roman", serif;
+    font-size: 1.75rem;
+    font-weight: 400;
+    letter-spacing: .04em;
+    line-height: 1.15;
+    text-transform: uppercase;
+  }
+
+  [data-public-site] .prints-catalog .editorial-product-card__price {
+    margin-top: 1.4rem;
+    font-family: "New York", "Iowan Old Style", serif;
+    font-size: 1.65rem;
+    font-weight: 400;
+    line-height: 1.2;
+  }
+
+  [data-public-site] .prints-catalog .editorial-product-card__metadata {
+    margin-top: .45rem;
+    color: #555;
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+  }
+}
